@@ -650,6 +650,46 @@ class NativeExamAttemptCasPersistenceTest {
 
 
     @Test
+    fun coordinatorRejectsSubmittedRecoveryCopyWithUnreadableReportBeforeOccupyingActiveSlot() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val account = "malformed-report-${UUID.randomUUID()}"
+        val session = NativeSession("test-token", "", account, "learner@example.test")
+        val db = NativeDatabase.get(context, account)
+        val recoveryId = UUID.randomUUID().toString()
+        val attemptId = UUID.randomUUID().toString()
+        val copy = NativeExamAttemptRecoveryCopyEntity(
+            recoveryId = recoveryId,
+            accountId = account,
+            sourceArchiveId = UUID.randomUUID().toString(),
+            originalAttemptId = "original-attempt",
+            recoveredAttemptId = attemptId,
+            payloadJson = JSONObject().apply {
+                put("userId", account)
+                put("attemptId", attemptId)
+                put("status", "submitted")
+                put("subject", "Mathematics")
+                put("paperJson", """{"title":"Submitted paper"}""")
+                put("questionsJson", """[{"id":"q1","question":"Solve this","marks":2}]""")
+                put("answersJson", """{"q1":"answer"}""")
+                put("reportJson", "not-json")
+            }.toString(),
+            recoveredAt = System.currentTimeMillis(),
+        )
+        try {
+            db.examAttemptRecoveryCopies().insert(copy)
+            val result = runCatching {
+                NativeExamAttemptCasCoordinator.activateRecoveryCopyIfAbsent(context, session, recoveryId)
+            }
+            assertTrue("A submitted copy with an unreadable report must be rejected.", result.isFailure)
+            assertEquals(null, db.examAttempts().get(account))
+            assertEquals(1, db.examAttemptRecoveryCopies().forAccount(account).size)
+        } finally {
+            db.close()
+            context.deleteDatabase(NativeDatabase.databaseName(account))
+        }
+    }
+
+    @Test
     fun coordinatorRejectsRecoveryCopyWithNoReadableQuestionsBeforeOccupyingActiveSlot() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val account = "malformed-recovery-${UUID.randomUUID()}"
