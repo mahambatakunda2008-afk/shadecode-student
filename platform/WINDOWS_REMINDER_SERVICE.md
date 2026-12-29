@@ -5,7 +5,7 @@
 Windows reminders currently have three delivery paths:
 
 1. **In-app reminders:** local reminders are persisted and polled while Shadecode Student is running.
-2. **Store-native scheduled notifications:** when the packaged helper is present and Windows accepts the schedule, the app builds modern notification content with Windows App SDK and schedules it through the documented scheduled-toast API.
+2. **Store-native scheduled notifications:** when the packaged helper is present and Windows accepts the schedule, the helper builds toast XML with the Windows Runtime `Windows.Data.Xml.Dom.XmlDocument` API and schedules it through `Windows.UI.Notifications.ScheduledToastNotification`.
 3. **Experimental compatibility fallback:** when the helper is absent, unpackaged builds use Windows Task Scheduler and a PowerShell notification-area balloon. This fallback is not Store-native.
 
 The selection and fallback logic is implemented in `WindowsScheduledReminderScheduler.kt`. The Store-native path is integrated but remains unverified until Windows CI builds it and an interactive Windows installation proves scheduling, display, cancellation and rescheduling. The Task Scheduler fallback remains experimental. Do not describe closed-app delivery as release-ready.
@@ -26,7 +26,7 @@ The selection and fallback logic is implemented in `WindowsScheduledReminderSche
 
 Microsoft's documented scheduled-notification bridge uses:
 
-- `Microsoft.Windows.AppNotifications` / `AppNotificationBuilder` to construct notification content.
+- `Windows.Data.Xml.Dom.XmlDocument` to build the toast XML payload.
 - `Windows.UI.Notifications.ScheduledToastNotification` to represent a future notification.
 - `ToastNotificationManager.CreateToastNotifier().AddToSchedule(...)` to schedule it.
 - Opaque, deterministic tag/group values so the app can replace or cancel a pending notification without exposing learner or session identifiers.
@@ -37,10 +37,10 @@ This is a narrow use of the documented scheduling API, not a return to building 
 
 The first Store-native implementation prototype now lives in `platform/windows-notifications/`:
 
-- A small .NET 10 x64 helper builds notification content with `AppNotificationBuilder` from Windows App SDK 2.7.2.
+- A small .NET 10 x64 helper builds toast XML with the Windows Runtime `XmlDocument` API.
 - It schedules and cancels through `ScheduledToastNotification` / `ToastNotificationManager`, matching Microsoft's documented bridge.
 - The helper uses only opaque notification tags and a fixed `study` group. It accepts no learner or session identifiers.
-- Its Windows App SDK runtime is configured for self-contained deployment so the packaged app does not depend on a separately installed runtime.
+- The helper uses the Windows Runtime notification APIs and ships as a self-contained x64 executable.
 - Both Windows CI packaging workflows build the helper. The MSIX packager includes it under the app image and validates that the executable is present after unpacking.
 - The MSIX manifest registers the helper as a hidden full-trust application entry. The Windows package lifecycle test activates it by AUMID and verifies that Windows accepts a scheduled notification and then confirms its cancellation.
 
