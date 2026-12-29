@@ -524,4 +524,128 @@ class NativeExamAttemptCasPersistenceTest {
         }
     }
 
+
+
+    @Test
+    fun coordinatorActivatesOwnedRecoveryCopyWithoutOverwritingActiveAttempt() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val account = "coordinator-recovery-${UUID.randomUUID()}"
+        val session = NativeSession(
+            accessToken = "test-access-token",
+            refreshToken = "",
+            userId = account,
+            email = "learner@example.test",
+        )
+        val db = NativeDatabase.get(context, account)
+        val active = NativeExamAttemptEntity(
+            accountId = account,
+            attemptId = "active-${UUID.randomUUID()}",
+            subject = "Physics",
+            paperJson = """{"title":"Active paper"}""",
+            questionsJson = """[{"id":"active-q1"}]""",
+            answersJson = """{"active-q1":"keep"}""",
+            secondsLeft = 300,
+            taking = true,
+            savedAt = 1000,
+            deadlineMillis = 2000,
+        )
+        val recoveryId = UUID.randomUUID().toString()
+        val recoveredAttemptId = UUID.randomUUID().toString()
+        val payload = JSONObject().apply {
+            put("userId", account)
+            put("attemptId", recoveredAttemptId)
+            put("status", "active")
+            put("subject", "Mathematics")
+            put("paperJson", """{"title":"Recovered paper"}""")
+            put("questionsJson", """[{"id":"q1"},{"id":"q2"}]""")
+            put("answersJson", """{"q1":"recovered answer"}""")
+            put("secondsLeft", 480)
+            put("taking", true)
+            put("savedAt", 900)
+            put("deadlineMillis", 1800)
+            put("currentQuestionIndex", 1)
+        }.toString()
+        val copy = NativeExamAttemptRecoveryCopyEntity(
+            recoveryId = recoveryId,
+            accountId = account,
+            sourceArchiveId = UUID.randomUUID().toString(),
+            originalAttemptId = "displaced-${UUID.randomUUID()}",
+            recoveredAttemptId = recoveredAttemptId,
+            payloadJson = payload,
+            recoveredAt = 900,
+        )
+        try {
+            db.examAttempts().save(active)
+            db.examAttemptRecoveryCopies().insert(copy)
+
+            assertFalse(
+                NativeExamAttemptCasCoordinator.activateRecoveryCopyIfAbsent(context, session, recoveryId),
+            )
+            val unchanged = db.examAttempts().get(account)
+            assertNotNull(unchanged)
+            assertEquals(active.attemptId, unchanged?.attemptId)
+            assertEquals(active.answersJson, unchanged?.answersJson)
+
+            db.examAttempts().clearUnfinished(account)
+            assertTrue(
+                NativeExamAttemptCasCoordinator.activateRecoveryCopyIfAbsent(context, session, recoveryId),
+            )
+            val opened = db.examAttempts().get(account)
+            assertNotNull(opened)
+            assertEquals(recoveredAttemptId, opened?.attemptId)
+            assertEquals("""{"q1":"recovered answer"}""", opened?.answersJson)
+            assertEquals(1, opened?.currentQuestionIndex)
+            assertEquals(1, db.examAttemptRecoveryCopies().forAccount(account).size)
+        } finally {
+            db.close()
+            context.deleteDatabase(NativeDatabase.databaseName(account))
+        }
+    }
+
+    @Test
+    fun coordinatorRejectsRecoveryCopyFromAnotherAccount() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val owner = "recovery-owner-${UUID.randomUUID()}"
+        val other = "recovery-other-${UUID.randomUUID()}"
+        val ownerDb = NativeDatabase.get(context, owner)
+        val otherSession = NativeSession("test-token", "", other, "other@example.test")
+        val recoveryId = UUID.randomUUID().toString()
+        val attemptId = UUID.randomUUID().toString()
+        val copy = NativeExamAttemptRecoveryCopyEntity(
+            recoveryId = recoveryId,
+            accountId = owner,
+            sourceArchiveId = UUID.randomUUID().toString(),
+            originalAttemptId = "original-attempt",
+            recoveredAttemptId = attemptId,
+            payloadJson = JSONObject().apply {
+                put("userId", owner)
+                put("attemptId", attemptId)
+                put("status", "active")
+                put("subject", "Mathematics")
+                put("paperJson", """{"title":"Paper"}""")
+                put("questionsJson", """[{"id":"q1"}]""")
+                put("answersJson", "{}")
+            }.toString(),
+            recoveredAt = System.currentTimeMillis(),
+        )
+        val otherDb = NativeDatabase.get(context, other)
+        try {
+            ownerDb.examAttemptRecoveryCopies().insert(copy)
+            assertFalse(
+                NativeExamAttemptCasCoordinator.activateRecoveryCopyIfAbsent(
+                    context,
+                    otherSession,
+                    recoveryId,
+                ),
+            )
+            assertNull(otherDb.examAttempts().get(other))
+            assertEquals(1, ownerDb.examAttemptRecoveryCopies().forAccount(owner).size)
+        } finally {
+            ownerDb.close()
+            otherDb.close()
+            context.deleteDatabase(NativeDatabase.databaseName(owner))
+            context.deleteDatabase(NativeDatabase.databaseName(other))
+        }
+    }
+
 }
