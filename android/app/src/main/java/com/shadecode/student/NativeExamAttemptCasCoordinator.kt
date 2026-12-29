@@ -207,8 +207,11 @@ object NativeExamAttemptCasCoordinator {
             require(cloud.optString("subject").isNotBlank() &&
                 cloud.optString("paperJson").isNotBlank() && cloud.optString("questionsJson").isNotBlank()
             ) { "The cloud attempt is missing required exam content." }
-            require(status != "submitted" || !cloud.isNull("reportJson")) {
-                "The submitted cloud attempt is missing its final report."
+            if (status == "submitted") {
+                val reportJson = cloud.optString("reportJson")
+                require(reportJson.isNotBlank() && runCatching { JSONObject(reportJson) }.isSuccess) {
+                    "The submitted cloud attempt is missing a readable final report."
+                }
             }
             require(cloud.toString().toByteArray(Charsets.UTF_8).size <= 900_000) {
                 "The cloud attempt exceeds the native restore size limit."
