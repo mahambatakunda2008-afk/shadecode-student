@@ -159,8 +159,8 @@ jobs:
         # when runner capacity or a known infrastructure issue requires a temporary skip.
         # The smoke test remains non-blocking for signed release packaging.
         if: vars.RUN_ANDROID_EMULATOR_SMOKE_TEST != 'false'
-        continue-on-error: true
-        timeout-minutes: 10
+        continue-on-error: ${{ !(github.event_name == 'workflow_dispatch' && inputs.run_gguf_inference) }}
+        timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
