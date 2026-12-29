@@ -254,6 +254,11 @@ internal class WindowsSherpaCliNarrationEngineTest {
             voicePacks = voicePacks,
             defaultVoicePackIdsByLanguage = defaults,
             processRunner = runner,
+            runtimeVerifier = { directory ->
+                Files.isRegularFile(directory.resolve("sherpa-onnx-offline-tts.exe")) &&
+                    Files.isRegularFile(directory.resolve("onnxruntime.dll")) &&
+                    Files.isRegularFile(directory.resolve("onnxruntime_providers_shared.dll"))
+            },
             isWindows = true,
         )
 
