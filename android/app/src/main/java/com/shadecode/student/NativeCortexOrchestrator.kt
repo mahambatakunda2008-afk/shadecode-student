@@ -51,7 +51,7 @@ class NativeCortexOrchestrator(
     ): Boolean {
         // Warming a model is still local execution. Respect cloud-only before
         // probing model readiness or invoking either local runtime.
-        if (!NativeExecutionPolicy.permissions(executionMode).mayUseLocal) return false
+        if (!NativeExecutionPolicy.mayWarmLocalModel(executionMode)) return false
         val model = NativeLocalModelCatalog.recommendedFor(availableRamMb())
         if (model != null && gguf.isReady(model.id)) return true
         return local.warmup()
