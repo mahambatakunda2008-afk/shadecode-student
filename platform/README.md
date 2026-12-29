@@ -109,3 +109,11 @@ The Windows offline narration work now includes a metadata-only voice-pack produ
 
 
 The Windows narration engine now gates every advertised voice on a production-eligible release record and exact SHA-256 matches for its model, tokens and lexicon files. The catalogue remains empty by default; no production voice assets or language packs are included. See [the narration runtime contract](WINDOWS_NARRATION_RUNTIME.md). This source change has not yet been validated on the current branch head.
+
+
+### Signed voice-pack catalogue trust boundary (2026-12-29)
+- Added a detached Ed25519 verifier that authenticates the exact bounded catalogue payload bytes before parsing, using an injected application trust store.
+- Unknown keys, revoked keys, duplicate trust IDs, malformed envelopes and modified payloads fail closed. The payload limit is 2 MiB; Ed25519 signatures must be 64 bytes.
+- No production signing key, private key, remote catalogue endpoint or voice pack is included. Production key custody, signing, rotation and emergency revocation must be established before a real trust key is shipped.
+- This is a verifier primitive only. It is not yet connected to catalogue parsing, network retrieval, voice-pack installation or playback.
+- Added ephemeral-key tests for valid signatures, tampering, unknown/revoked keys, malformed transport data and duplicate trust IDs. Current-head CI/build/test validation is still pending.
