@@ -103,3 +103,6 @@ These changes are committed on `feat/windows-kmp-foundation` and recorded in dra
 - Writes a local runtime manifest including the archive pin and installed CLI SHA-256. The runtime verifier now checks that manifest and executable hash alongside the pinned DLL hashes.
 - Installs under the per-user data directory into a versioned folder, then atomically updates the active-runtime pointer only after verification. Existing versions are preserved.
 - Added tests for the explicit licence-consent gate and unsupported-platform gate. Full archive extraction, download interruption, rollback and Windows clean-machine tests remain pending. The installer is not yet connected to a learner-facing settings screen. No build or test run is claimed for this commit batch.
+
+The Windows offline narration work now includes a metadata-only voice-pack production policy. A future pack must carry independent model and dataset provenance/licence records, checksums, attribution, redistribution and commercial-use permission, and explicit production approval. This does not add or approve any voice model; see [the narration runtime contract](WINDOWS_NARRATION_RUNTIME.md). Current-branch validation remains pending.
+
