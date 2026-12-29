@@ -332,7 +332,16 @@ object NativeExamAttemptCasCoordinator {
             "The recovery copy exceeds the native restore size limit."
         }
         val rawQuestions = org.json.JSONArray(payload.optString("questionsJson", "[]"))
-        require(rawQuestions.length() > 0) { "The recovery copy contains no exam questions." }
+        // Match the question-readability rules used by the exam UI before occupying
+        // the learner's only active-attempt slot. A non-empty array can still contain
+        // only malformed rows, which would otherwise strand the learner in a blank exam.
+        val hasReadableQuestion = (0 until rawQuestions.length()).any { index ->
+            val question = rawQuestions.optJSONObject(index) ?: return@any false
+            question.optString("id").isNotBlank() &&
+                question.optString("question").isNotBlank() &&
+                question.optInt("marks", 0) > 0
+        }
+        require(hasReadableQuestion) { "The recovery copy contains no readable exam questions." }
         val attempt = NativeExamAttemptEntity(
             accountId = session.userId,
             attemptId = copy.recoveredAttemptId,
