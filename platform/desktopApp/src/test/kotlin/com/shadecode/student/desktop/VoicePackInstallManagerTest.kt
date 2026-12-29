@@ -76,6 +76,22 @@ internal class VoicePackInstallManagerTest {
 
 
     @Test
+    fun rejectsSymbolicLinkInstallationRootBeforeFetchingAssets() = runBlocking {
+        val parent = Files.createTempDirectory("shadecode-voice-link-test")
+        val realRoot = parent.resolve("real-root")
+        val linkedRoot = parent.resolve("linked-root")
+        Files.createDirectories(realRoot)
+        Files.createSymbolicLink(linkedRoot, realRoot)
+        var fetchCount = 0
+        val manager = VoicePackInstallManager(linkedRoot) { _, _, _ -> fetchCount++ }
+
+        assertFailsWith<IllegalArgumentException> {
+            manager.install(release(), locations(), licenceAccepted = true)
+        }
+        assertEquals(0, fetchCount)
+    }
+
+    @Test
     fun installingNewVersionPreservesPreviouslyInstalledVersion() = runBlocking {
         val root = Files.createTempDirectory("shadecode-voice-test")
         val assets = mapOf(
