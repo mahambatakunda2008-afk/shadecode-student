@@ -74,6 +74,29 @@ internal class VoicePackInstallManagerTest {
         assertEquals(0, fetchCount)
     }
 
+
+    @Test
+    fun installingNewVersionPreservesPreviouslyInstalledVersion() = runBlocking {
+        val root = Files.createTempDirectory("shadecode-voice-test")
+        val assets = mapOf(
+            VoicePackAsset.MODEL to "model".toByteArray(),
+            VoicePackAsset.TOKENS to "tokens".toByteArray(),
+            VoicePackAsset.LEXICON to "lexicon".toByteArray(),
+        )
+        val manager = VoicePackInstallManager(root) { uri, target, _ ->
+            Files.write(target, assets.getValue(VoicePackAsset.entries.first { uri.path.endsWith(it.fileName) }))
+        }
+        val firstRelease = release(assets)
+        val first = manager.install(firstRelease, locations(), licenceAccepted = true)
+        val secondRelease = firstRelease.copy(version = "2.0.0")
+        val second = manager.install(secondRelease, locations(), licenceAccepted = true)
+
+        assertTrue(Files.isDirectory(first))
+        assertTrue(manager.isVerifiedInstall(first, firstRelease))
+        assertTrue(manager.isVerifiedInstall(second, secondRelease))
+        assertFalse(first == second)
+    }
+
     private fun locations() = mapOf(
         VoicePackAsset.MODEL to URI("https://assets.example.org/model.onnx"),
         VoicePackAsset.TOKENS to URI("https://assets.example.org/tokens.txt"),
