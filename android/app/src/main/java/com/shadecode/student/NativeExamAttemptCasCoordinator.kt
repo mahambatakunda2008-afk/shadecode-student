@@ -420,8 +420,11 @@ object NativeExamAttemptCasCoordinator {
         require(payload.optString("paperJson").isNotBlank() && payload.optString("questionsJson").isNotBlank()) {
             "The cloud attempt is missing its paper or question data."
         }
-        require(status != "submitted" || !payload.isNull("reportJson")) {
-            "The submitted cloud attempt is missing its final report and cannot be safely restored."
+        if (status == "submitted") {
+            val reportJson = payload.optString("reportJson")
+            require(reportJson.isNotBlank() && runCatching { JSONObject(reportJson) }.isSuccess) {
+                "The submitted cloud attempt is missing a readable final report and cannot be safely restored."
+            }
         }
         require(payload.toString().toByteArray(Charsets.UTF_8).size <= 900_000) {
             "The cloud attempt exceeds the native restore size limit."
