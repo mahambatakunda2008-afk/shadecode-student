@@ -152,15 +152,14 @@ object NativeExamAttemptCasCoordinator {
         api: NativeApi,
     ): Outcome {
         val db = NativeDatabase.get(context.applicationContext, session.userId)
+        val initial = withContext(Dispatchers.IO) { db.examAttempts().get(session.userId) }
+            ?: return Outcome.NoLocalAttempt
         // Serialize conflict rebasing with sync and Keep-cloud resolution. Without
         // this lock, Keep-local could clear the conflict while Keep-cloud archives
         // and replaces the same active attempt (or vice versa).
-        val rebased = locks.computeIfAbsent(
-            lockKey(session.userId, withContext(Dispatchers.IO) {
-                db.examAttempts().get(session.userId)?.attemptId ?: return Outcome.NoLocalAttempt
-            }),
-        ) { Mutex() }.withLock {
+        val rebased = locks.computeIfAbsent(lockKey(session.userId, initial.attemptId)) { Mutex() }.withLock {
             val local = withContext(Dispatchers.IO) { db.examAttempts().get(session.userId) }
+                ?.takeIf { it.attemptId == initial.attemptId }
                 ?: return@withLock null
             val payload = local.toCasPayload(session.userId)
             NativeExamAttemptSyncStore.rebaseLocalAfterConflict(
