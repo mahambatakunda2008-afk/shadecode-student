@@ -209,6 +209,27 @@ internal class WindowsSherpaCliNarrationEngineTest {
     }
 
     @Test
+    fun `modified lexicon is not advertised as an installed voice`() {
+        val workspace = TestWorkspace()
+        try {
+            val runtime = workspace.runtime()
+            val pack = workspace.voicePack(sampleRateHz = 8_000)
+            val approvedEngine = workspace.engine(runtime, listOf(pack), mapOf("en-US" to pack.id), RecordingRunner { })
+            assertTrue(approvedEngine.capabilities().installedVoicePackIds.contains(pack.id))
+
+            Files.writeString(
+                workspace.root.resolve("voice-packs").resolve(pack.id).resolve(pack.lexiconFileName),
+                "tampered lexicon",
+            )
+            val engineAfterTamper = workspace.engine(runtime, listOf(pack), mapOf("en-US" to pack.id), RecordingRunner { })
+            assertFalse(engineAfterTamper.capabilities().installedVoicePackIds.contains(pack.id))
+            assertTrue(engineAfterTamper.capabilities().supportedLanguageTags.isEmpty())
+        } finally {
+            workspace.close()
+        }
+    }
+
+    @Test
     fun `voice pack filenames cannot escape their directory`() {
         assertFailsWith<IllegalArgumentException> {
             DesktopNarrationVoicePack(
@@ -282,6 +303,7 @@ internal class WindowsSherpaCliNarrationEngineTest {
                     modelFormat = "vits",
                     modelSha256 = sha256(directory.resolve(pack.modelFileName)),
                     tokensSha256 = sha256(directory.resolve(pack.tokensFileName)),
+                    lexiconSha256 = sha256(directory.resolve(pack.lexiconFileName)),
                     licenceName = "Test model licence",
                     licenceUrl = "https://example.org/model-licence",
                     licenceSummary = "Test-only permission fixture.",
