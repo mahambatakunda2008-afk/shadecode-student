@@ -59,6 +59,7 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
                 nativeUnload()
             }
         }
+        Unit
     }
 
     override fun close() {
