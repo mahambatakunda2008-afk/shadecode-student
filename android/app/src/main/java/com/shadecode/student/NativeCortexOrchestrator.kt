@@ -11,7 +11,7 @@ class NativeCortexOrchestrator(
     private val gguf: NativeLocalModelRuntime = LlamaCppRuntime(NativeRuntimeContext.require()),
     private val cloud: NativeCloudCortex = NativeCloudCortex(),
 ) {
-    suspend fun generateLesson(session: NativeSession, subjectId: String, subject: String, topic: String, level: String): NativeLessonEntity? {
+    suspend fun generateLesson(session: NativeSession, subjectId: String, subject: String, topic: String, level: String, executionMode: NativeExecutionMode = NativeExecutionMode.AUTO): NativeLessonEntity? {
         // A recent account-scoped cloud-memory snapshot enriches offline teaching without requiring a connection.
         val learnerMemory = withContext(Dispatchers.IO) {
             runCatching {
@@ -19,8 +19,10 @@ class NativeCortexOrchestrator(
                     .readLearnerMemoryContext(session.userId, subject, topic)
             }.getOrDefault("")
         }
-        val model = NativeLocalModelCatalog.recommendedFor(availableRamMb())
-        if (model != null && gguf.isReady(model.id)) {
+        val permission = NativeExecutionPolicy.permissions(executionMode)
+        if (permission.mayUseLocal) {
+            val model = NativeLocalModelCatalog.recommendedFor(availableRamMb())
+            if (model != null && gguf.isReady(model.id)) {
             gguf.generate(model.id, buildLessonPrompt(subject, topic, level, learnerMemory), 420)
                 ?.let { parseLocalLesson(it, subjectId, topic) }
                 ?.let { return it }
