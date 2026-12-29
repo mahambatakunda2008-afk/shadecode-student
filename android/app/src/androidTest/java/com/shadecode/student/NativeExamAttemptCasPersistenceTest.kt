@@ -831,6 +831,42 @@ class NativeExamAttemptCasPersistenceTest {
     }
 
     @Test
+    fun cloudRestorePersistsAttemptAndServerRevisionTogether() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val account = "cloud-restore-atomic-${UUID.randomUUID()}"
+        val attemptId = "cloud-attempt-${UUID.randomUUID()}"
+        val session = NativeSession("test-token", "", account, "learner@example.test")
+        val cloudRow = JSONObject().apply {
+            put("user_id", account)
+            put("attempt_id", attemptId)
+            put("server_revision", 12)
+            put("status", "active")
+            put("payload", JSONObject().apply {
+                put("userId", account)
+                put("attemptId", attemptId)
+                put("status", "active")
+                put("subject", "Mathematics")
+                put("paperJson", """{"title":"Cloud paper"}""")
+                put("questionsJson", """[{"id":"q1","question":"Solve this","marks":2}]""")
+                put("answersJson", """{"q1":"saved answer"}""")
+                put("secondsLeft", 300)
+            })
+        }
+        val db = NativeDatabase.get(context, account)
+        try {
+            assertTrue(NativeExamAttemptCasCoordinator.restoreCloudSnapshot(context, session, cloudRow))
+            assertEquals(attemptId, db.examAttempts().get(account)?.attemptId)
+            val state = db.examAttemptSync().get(account, attemptId)
+            assertNotNull(state)
+            assertEquals(12L, state?.serverRevision)
+            assertEquals(null, state?.operationId)
+        } finally {
+            db.close()
+            context.deleteDatabase(NativeDatabase.databaseName(account))
+        }
+    }
+
+    @Test
     fun keepCloudRejectsUnreadableQuestionsWithoutReplacingLocalAnswers() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val account = "keep-cloud-bad-questions-${UUID.randomUUID()}"
