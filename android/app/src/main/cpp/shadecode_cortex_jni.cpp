@@ -99,6 +99,13 @@ bool decode(const std::vector<llama_token> & tokens) {
     return true;
 }
 
+void reset_generation_state() {
+    // A failed decode may leave partially populated sequence metadata. Clear it
+    // before the next request and reset sampler history so a retry starts clean.
+    if (g_context) llama_memory_clear(llama_get_memory(g_context), false);
+    if (g_sampler) llama_sampler_reset(g_sampler);
+}
+
 jstring new_java_string_from_utf8(JNIEnv * env, const std::string & utf8) {
     try {
         std::vector<shadecode::unicode::Utf16Unit> units;
@@ -246,9 +253,11 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
             tokens = std::move(bounded);
         }
 
-        llama_memory_clear(llama_get_memory(g_context), false);
-        llama_sampler_reset(g_sampler);
-        if (!decode(tokens)) return nullptr;
+        reset_generation_state();
+        if (!decode(tokens)) {
+            reset_generation_state();
+            return nullptr;
+        }
 
         std::string output;
         llama_pos position = static_cast<llama_pos>(tokens.size());
@@ -262,7 +271,13 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
             output += common_token_to_piece(g_context, next);
             common_batch_clear(g_batch);
             common_batch_add(g_batch, next, position++, {0}, true);
-            if (llama_decode(g_context, g_batch) != 0) break;
+            if (llama_decode(g_context, g_batch) != 0) {
+                // Never present a truncated answer as a successful response.
+                // Discard this request's KV state and sampler history so the
+                // following request can make a clean attempt.
+                reset_generation_state();
+                return nullptr;
+            }
         }
 
         return new_java_string_from_utf8(env, output);
