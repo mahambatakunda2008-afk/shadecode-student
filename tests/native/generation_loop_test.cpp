@@ -102,6 +102,39 @@ int main() {
         ++checks;
     }
 
+
+    // Cancellation discards partial output; a subsequent request starts cleanly.
+    {
+        int next = 0;
+        bool cancelled = false;
+        const auto result = run_generation_loop<int>(
+            8,
+            [&] { return ++next; },
+            [](int) {},
+            [](int) { return false; },
+            [&](int) { cancelled = true; return true; },
+            [&] { return cancelled; }
+        );
+        if (result.success || !result.cancelled || !result.tokens.empty() || next != 1) {
+            std::cerr << "cancelled generation leaked partial output\\n";
+            return 1;
+        }
+        cancelled = false;
+        const auto retry = run_generation_loop<int>(
+            2,
+            [&] { return ++next; },
+            [](int) {},
+            [](int) { return false; },
+            [](int) { return true; },
+            [&] { return cancelled; }
+        );
+        if (!retry.success || retry.cancelled || retry.tokens != std::vector<int>({2, 3})) {
+            std::cerr << "generation did not recover cleanly after cancellation\\n";
+            return 1;
+        }
+        ++checks;
+    }
+
     std::cout << "Generation loop checks passed: " << checks << "\n";
     return 0;
 }
