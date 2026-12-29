@@ -23,7 +23,7 @@ import java.util.UUID
  */
 internal class WindowsSherpaRuntimeInstaller(
     private val dataDirectory: Path = DesktopAppPaths.dataDirectory(),
-    private val download: (Path) -> Unit = ::downloadPinnedArchive,
+    private val download: ((Path) -> Unit)? = null,
 ) {
     suspend fun install(runtimeLicenceAccepted: Boolean): Path = withContext(Dispatchers.IO) {
         require(runtimeLicenceAccepted) {
@@ -45,7 +45,7 @@ internal class WindowsSherpaRuntimeInstaller(
         val archive = root.resolve(".download-${UUID.randomUUID()}.tar.bz2")
         Files.createDirectory(staging)
         try {
-            download(archive)
+            if (download == null) downloadPinnedArchive(archive) else download.invoke(archive)
             require(Files.size(archive) == ARCHIVE_BYTES) {
                 "The downloaded Sherpa runtime archive has an unexpected size."
             }
