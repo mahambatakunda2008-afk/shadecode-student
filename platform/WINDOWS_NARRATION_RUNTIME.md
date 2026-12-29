@@ -114,3 +114,10 @@ Added `VoicePackInstallManager` for three individually pinned assets: model, tok
 Assets are written into a fresh staging directory, verified again, and moved into a versioned per-user pack directory. Existing other versions are preserved. A failed or cancelled installation cleans its staging directory. The manager does not invent or configure a catalogue endpoint, signing key or voice asset URL. The caller must supply transport locations for a release already obtained from the authenticated catalogue; the signed release hashes remain the content-integrity authority.
 
 This is installer-core groundwork only. It is not yet connected to the signed catalogue network source, installed-pack discovery/activation in the narration engine, learner-facing licence UI, playback or lesson reader. Same-version replacement, rollback UX, concurrent-install locking, removal, and clean Windows acceptance remain outstanding. New tests cover consent-before-fetch, successful three-asset verification, checksum rejection/cleanup and HTTPS enforcement. Current-head compilation and test execution remain pending.
+
+
+### Engine integration with versioned installed packs (2026-12-29)
+
+The Windows narration engine now resolves approved voice packs from the install manager's versioned layout: `voice-packs/<id>/<version>/`. Before advertising a pack, it checks the local install manifest against the exact approved release identity, language and three asset hashes, then independently hashes the model, tokens and lexicon files. Symlinked pack directories, manifests and assets are rejected. This aligns engine discovery with the installer output and prevents an arbitrary folder with matching filenames from being treated as installed.
+
+The engine still receives its approved release records and local voice metadata from its caller. The signed catalogue is not yet fetched from a remote endpoint, and there is no learner-facing install/consent flow or playback UI. Current-head compilation and tests remain pending.
