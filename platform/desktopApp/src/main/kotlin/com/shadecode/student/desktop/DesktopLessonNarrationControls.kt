@@ -27,7 +27,7 @@ internal fun desktopNarrationTextForBlock(block: DesktopLessonBlock?): String =
             it.formula?.takeIf(String::isNotBlank)?.let { formula -> "Formula: $formula" },
             it.exampleQuestion?.takeIf(String::isNotBlank)?.let { question -> "Example question: $question" },
             it.exampleAnswer?.takeIf(String::isNotBlank)?.let { answer -> "Worked answer: $answer" },
-            it.steps.takeIf(List<String>::isNotEmpty)?.joinToString(
+            it.steps.takeIf { steps -> steps.isNotEmpty() }?.joinToString(
                 prefix = "Steps: ",
                 separator = ". ",
             ),
@@ -63,8 +63,7 @@ internal fun DesktopLessonNarrationControls(
             OutlinedButton(
                 onClick = {
                     playbackJob?.cancel()
-                    playbackJob = null
-                    playbackMessage = "Narration stopped."
+                    playbackMessage = "Stopping narration…"
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Stop narration") }
