@@ -325,8 +325,11 @@ object NativeExamAttemptCasCoordinator {
             payload.optString("paperJson").isNotBlank() &&
             payload.optString("questionsJson").isNotBlank()
         ) { "The recovery copy is missing required exam content." }
-        require(status != "submitted" || !payload.isNull("reportJson")) {
-            "The submitted recovery copy is missing its final report."
+        if (status == "submitted") {
+            val reportJson = payload.optString("reportJson")
+            require(reportJson.isNotBlank() && runCatching { JSONObject(reportJson) }.isSuccess) {
+                "The submitted recovery copy is missing a readable final report."
+            }
         }
         require(payload.toString().toByteArray(Charsets.UTF_8).size <= 900_000) {
             "The recovery copy exceeds the native restore size limit."
