@@ -96,12 +96,18 @@ object NativeExamAttemptCasCoordinator {
                         require(acceptedRevision > operation.baseServerRevision) {
                             "The server returned an invalid accepted revision."
                         }
-                        withContext(Dispatchers.IO) {
+                        val acknowledged = withContext(Dispatchers.IO) {
                             NativeExamAttemptSyncStore.acknowledge(
                                 app, session.userId, operation, acceptedRevision,
                             )
                         }
                         revision = acceptedRevision
+                        if (!acknowledged) {
+                            // The server accepted this immutable operation, but the
+                            // local CAS row no longer contains its operation ID. Do not
+                            // report a clean sync or clear a newer pending operation.
+                            return@withLock Outcome.QueuedForRetry(revision)
+                        }
                         completedOperation = true
                         val after = withContext(Dispatchers.IO) { db.examAttempts().get(session.userId) }
                         if (after == null || after.attemptId != latest.attemptId ||
@@ -146,10 +152,17 @@ object NativeExamAttemptCasCoordinator {
         api: NativeApi,
     ): Outcome {
         val db = NativeDatabase.get(context.applicationContext, session.userId)
-        val local = withContext(Dispatchers.IO) { db.examAttempts().get(session.userId) }
-            ?: return Outcome.NoLocalAttempt
-        val payload = local.toCasPayload(session.userId)
-        val rebased = withContext(Dispatchers.IO) {
+        // Serialize conflict rebasing with sync and Keep-cloud resolution. Without
+        // this lock, Keep-local could clear the conflict while Keep-cloud archives
+        // and replaces the same active attempt (or vice versa).
+        val rebased = locks.computeIfAbsent(
+            lockKey(session.userId, withContext(Dispatchers.IO) {
+                db.examAttempts().get(session.userId)?.attemptId ?: return Outcome.NoLocalAttempt
+            }),
+        ) { Mutex() }.withLock {
+            val local = withContext(Dispatchers.IO) { db.examAttempts().get(session.userId) }
+                ?: return@withLock null
+            val payload = local.toCasPayload(session.userId)
             NativeExamAttemptSyncStore.rebaseLocalAfterConflict(
                 context.applicationContext,
                 session.userId,
@@ -157,7 +170,7 @@ object NativeExamAttemptCasCoordinator {
                 payload.getString("status"),
                 payload,
             )
-        }
+        } ?: return Outcome.NoLocalAttempt
         return try {
             syncCurrent(context, session, api)
         } catch (_: Exception) {
