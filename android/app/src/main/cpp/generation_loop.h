@@ -54,4 +54,17 @@ GenerationLoopResult<Token> run_generation_loop(
     return result;
 }
 
+
+template <typename Token, typename Sample, typename Accept, typename IsEog, typename Decode>
+GenerationLoopResult<Token> run_generation_loop(
+    size_t maximum_tokens,
+    Sample sample,
+    Accept accept,
+    IsEog is_eog,
+    Decode decode
+) {
+    return run_generation_loop<Token>(
+        maximum_tokens, sample, accept, is_eog, decode, [] { return false; });
+}
+
 } // namespace shadecode::native
