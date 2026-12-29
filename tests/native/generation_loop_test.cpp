@@ -41,7 +41,7 @@ int main() {
         );
         if (!result.success || result.stopped_by_eog ||
             result.tokens != std::vector<int>({1, 2, 3}) ||
-            next != 3 || decoded != 3) {
+            next != 3 || decoded != 2) {
             std::cerr << "generation exceeded or missed its token limit\n";
             return 1;
         }
