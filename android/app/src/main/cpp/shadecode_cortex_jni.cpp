@@ -87,6 +87,8 @@ bool jstring_to_string(JNIEnv * env, jstring value, std::string & result) {
     }
 }
 
+void reset_generation_state();
+
 bool decode(const std::vector<llama_token> & tokens) {
     if (!g_context || !runtime_ready()) return false;
     for (size_t offset = 0; offset < tokens.size(); offset += kBatch) {
