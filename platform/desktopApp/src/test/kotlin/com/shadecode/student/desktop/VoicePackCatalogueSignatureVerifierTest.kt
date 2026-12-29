@@ -13,7 +13,7 @@ internal class VoicePackCatalogueSignatureVerifierTest {
     fun acceptsExactPayloadSignedByTrustedEd25519Key() {
         val pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
         val payload = """{"schema":1,"releases":[]}""".toByteArray()
-        val envelope = signed("release-key-2026", payload, pair.private.encoded.let { pair.private })
+        val envelope = signed("release-key-2026", payload, pair.private)
 
         val verified = VoicePackCatalogueSignatureVerifier(
             listOf(TrustedVoiceCatalogueKey("release-key-2026", pair.public)),
