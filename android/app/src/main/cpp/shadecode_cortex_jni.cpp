@@ -14,6 +14,7 @@
 #include "utf8_codec.h"
 #include "batch_storage.h"
 #include "runtime_init_transaction.h"
+#include "inference_recovery.h"
 
 namespace {
 constexpr int kContext = 2048;
@@ -94,7 +95,9 @@ bool decode(const std::vector<llama_token> & tokens) {
         for (size_t i = 0; i < count; ++i) {
             common_batch_add(g_batch, tokens[offset + i], static_cast<llama_pos>(offset + i), {0}, i + 1 == count);
         }
-        if (llama_decode(g_context, g_batch) != 0) return false;
+        if (!shadecode::native::run_with_recovery(
+                [] { return llama_decode(g_context, g_batch) == 0; },
+                [] { reset_generation_state(); })) return false;
     }
     return true;
 }
@@ -271,11 +274,10 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
             output += common_token_to_piece(g_context, next);
             common_batch_clear(g_batch);
             common_batch_add(g_batch, next, position++, {0}, true);
-            if (llama_decode(g_context, g_batch) != 0) {
+            if (!shadecode::native::run_with_recovery(
+                    [] { return llama_decode(g_context, g_batch) == 0; },
+                    [] { reset_generation_state(); })) {
                 // Never present a truncated answer as a successful response.
-                // Discard this request's KV state and sampler history so the
-                // following request can make a clean attempt.
-                reset_generation_state();
                 return nullptr;
             }
         }
