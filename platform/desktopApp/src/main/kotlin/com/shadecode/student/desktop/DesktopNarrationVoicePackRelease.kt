@@ -16,6 +16,7 @@ internal data class DesktopNarrationVoicePackRelease(
     val modelFormat: String,
     val modelSha256: String,
     val tokensSha256: String,
+    val lexiconSha256: String,
     val licenceName: String,
     val licenceUrl: String,
     val licenceSummary: String,
@@ -36,6 +37,7 @@ internal data class DesktopNarrationVoicePackRelease(
         if (modelFormat !in SUPPORTED_MODEL_FORMATS) add("Model format is not supported.")
         if (!modelSha256.matches(SHA256)) add("Model SHA-256 is missing or malformed.")
         if (!tokensSha256.matches(SHA256)) add("Tokens SHA-256 is missing or malformed.")
+        if (!lexiconSha256.matches(SHA256)) add("Lexicon SHA-256 is missing or malformed.")
         if (licenceName.isBlank()) add("Model licence name is missing.")
         if (!isHttpsUrl(licenceUrl)) add("Model licence URL must use HTTPS.")
         if (licenceSummary.isBlank()) add("Model licence summary is missing.")
