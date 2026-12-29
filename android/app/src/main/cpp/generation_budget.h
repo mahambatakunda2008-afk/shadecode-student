@@ -24,10 +24,10 @@ inline GenerationBudget make_generation_budget(
 
     const size_t available_for_generation = context_limit - 2;
     const size_t requested = static_cast<size_t>(
-        std::max(1, std::min(requested_generation_tokens,
-                             static_cast<int>(maximum_generation_tokens)))
+        std::max(1, requested_generation_tokens)
     );
-    const size_t generation_tokens = std::min(requested, available_for_generation);
+    const size_t capped_request = std::min(requested, maximum_generation_tokens);
+    const size_t generation_tokens = std::min(capped_request, available_for_generation);
     const size_t prompt_tokens = context_limit - generation_tokens - 1;
 
     return {prompt_tokens, generation_tokens, prompt_tokens >= 1};
