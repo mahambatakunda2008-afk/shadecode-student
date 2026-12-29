@@ -94,3 +94,12 @@ These changes are committed on `feat/windows-kmp-foundation` and recorded in dra
 - It checks the CLI executable's expected byte length, rejects symlinks, requires the exact two-DLL runtime dependency set, and verifies the pinned byte lengths and SHA-256 values of `onnxruntime.dll` and `onnxruntime_providers_shared.dll`.
 - Added focused tests for accepted payloads, unexpected DLLs, modified DLLs, executable-size mismatch, and symlink rejection. The engine tests inject a lightweight fixture verifier so they remain independent of proprietary/large native binaries.
 - The upstream archive SHA-256 remains the installer's required trust anchor. A learner-initiated installer and executable hash pin are still outstanding. No build or test run has been executed on this API-authored commit batch.
+
+
+### Windows narration runtime installer core (2026-12-29)
+
+- Added a Windows-only, explicit-consent installer for the pinned Sherpa-ONNX v2.0.4 archive. It verifies the exact archive byte length and SHA-256 before opening it.
+- Uses Apache Commons Compress to stream the TAR.BZ2 archive, rejects absolute/traversal paths and link entries, extracts only the CLI plus the two required ONNX DLLs, checks exact file sizes, bounds total expansion, and rejects duplicate required entries.
+- Writes a local runtime manifest including the archive pin and installed CLI SHA-256. The runtime verifier now checks that manifest and executable hash alongside the pinned DLL hashes.
+- Installs under the per-user data directory into a versioned folder, then atomically updates the active-runtime pointer only after verification. Existing versions are preserved.
+- Added tests for the explicit licence-consent gate and unsupported-platform gate. Full archive extraction, download interruption, rollback and Windows clean-machine tests remain pending. The installer is not yet connected to a learner-facing settings screen. No build or test run is claimed for this commit batch.
