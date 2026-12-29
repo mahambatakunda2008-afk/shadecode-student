@@ -50,9 +50,9 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
     }
 
     override suspend fun unload(modelId: String) = withContext(Dispatchers.IO) {
-        if (closed.get()) return@withContext
-        nativeCoordinator.withLock {
-            if (closed.get()) return@withLock
+        val job = currentCoroutineContext()[Job] ?: return@withContext
+        if (closed.get() || !job.isActive) return@withContext
+        nativeCoordinator.withLockIf({ !closed.get() && job.isActive }) {
             // Another live wrapper may still be between isReady() and generate().
             if (nativeCoordinator.shouldUnloadSharedRuntime() && nativeIsLoaded()) {
                 nativeCoordinator.clearLoadedModel()
