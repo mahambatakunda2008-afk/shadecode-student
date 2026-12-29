@@ -35,16 +35,28 @@ internal data class DesktopNarrationCapabilities(
     val offline: Boolean,
     val supportedLanguageTags: Set<String>,
     val installedVoicePackIds: Set<String>,
+    /** Explicit default voice pack for languages where callers omit voicePackId. */
+    val defaultVoicePackIdsByLanguage: Map<String, String> = emptyMap(),
 ) {
     init {
         require(runtimeId.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")))
         require(supportedLanguageTags.all { it.matches(Regex("^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$")) })
         require(installedVoicePackIds.all { it.matches(Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")) })
+        require(defaultVoicePackIdsByLanguage.keys.all { it in supportedLanguageTags }) {
+            "Default voice packs can only be declared for supported languages."
+        }
+        require(defaultVoicePackIdsByLanguage.values.all { it in installedVoicePackIds }) {
+            "Every declared default voice pack must be installed."
+        }
     }
 
-    fun supports(request: DesktopNarrationRequest): Boolean =
-        request.languageTag in supportedLanguageTags &&
-            (request.voicePackId == null || request.voicePackId in installedVoicePackIds)
+    fun supports(request: DesktopNarrationRequest): Boolean {
+        if (request.languageTag !in supportedLanguageTags) return false
+        val voicePackId = request.voicePackId
+            ?: defaultVoicePackIdsByLanguage[request.languageTag]
+            ?: return false
+        return voicePackId in installedVoicePackIds
+    }
 }
 
 /**
@@ -63,7 +75,10 @@ internal data class DesktopNarrationPcmChunk(
         require(sampleRateHz in MIN_SAMPLE_RATE_HZ..MAX_SAMPLE_RATE_HZ) {
             "Narration sample rate is outside the supported range."
         }
-        require(samples.isNotEmpty() && samples.size <= MAX_CHUNK_SAMPLES) {
+        require(
+            samples.isNotEmpty() &&
+                samples.size.toLong() <= sampleRateHz.toLong() * MAX_CHUNK_DURATION_SECONDS
+        ) {
             "Narration PCM chunk is empty or exceeds the five-second bound."
         }
     }
@@ -71,7 +86,7 @@ internal data class DesktopNarrationPcmChunk(
     private companion object {
         const val MIN_SAMPLE_RATE_HZ = 8_000
         const val MAX_SAMPLE_RATE_HZ = 48_000
-        const val MAX_CHUNK_SAMPLES = 240_000
+        const val MAX_CHUNK_DURATION_SECONDS = 5
     }
 }
 
