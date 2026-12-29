@@ -340,6 +340,22 @@ interface NativeExamAttemptResolutionDao {
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun activateCloudAttempt(attempt: NativeExamAttemptEntity)
 
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun saveRestoredSyncState(state: NativeExamAttemptSyncStateEntity)
+
+    /** Restore the active row and its cloud revision together, or change neither. */
+    @androidx.room.Transaction
+    suspend fun restoreCloudIfAbsent(
+        attempt: NativeExamAttemptEntity,
+        state: NativeExamAttemptSyncStateEntity,
+    ): Boolean {
+        require(attempt.accountId == state.accountId && attempt.attemptId == state.attemptId)
+        if (activeAttempt(attempt.accountId) != null) return false
+        activateCloudAttempt(attempt)
+        saveRestoredSyncState(state)
+        return true
+    }
+
     @androidx.room.Query("""
         UPDATE exam_attempt_sync_state
         SET serverRevision = :cloudRevision,
