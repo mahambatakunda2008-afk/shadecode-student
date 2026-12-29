@@ -1,7 +1,10 @@
 package com.shadecode.student.desktop
 
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import kotlin.test.assertContentEquals
@@ -86,6 +89,26 @@ internal class DesktopNarrationAudioPlayerTest {
         }
         assertTrue(!sink.opened)
         assertTrue(!sink.closed)
+    }
+
+
+    @Test
+    fun `cancellation closes the active audio sink`() = runBlocking {
+        val sink = RecordingSink()
+        val player = DesktopNarrationAudioPlayer { sink }
+        val engine = FakeEngine(flow {
+            emit(chunk(0, shortArrayOf(1), last = false))
+            awaitCancellation()
+        })
+        val playback = launch {
+            player.play(engine, DesktopNarrationRequest("Read this.", "en-US"))
+        }
+
+        while (!sink.opened) kotlinx.coroutines.yield()
+        playback.cancelAndJoin()
+
+        assertTrue(sink.closed)
+        assertTrue(!sink.finished)
     }
 
     private class FakeEngine(
