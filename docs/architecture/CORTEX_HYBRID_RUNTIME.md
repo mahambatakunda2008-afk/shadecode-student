@@ -31,6 +31,20 @@ parallel does not mean "download a large model every time a learner opens Learn.
 
 The browser-local model must already be warm. First-load model acquisition is intentionally not triggered just to create a duplicate cloud request.
 
+## Explicit execution preferences
+
+The hybrid executor accepts an explicit execution preference. Automatic mode remains the default and preserves the capability-based behaviour above.
+
+| Preference | Behaviour | Hard boundary |
+| --- | --- | --- |
+| `auto` | Use the existing local/cloud capability policy; a warm local model may race cloud when useful. | Existing quality gates and persistence rules still apply. |
+| `local-only` | Run only a ready browser-local model. The shared server AI adapter may use only a configured loopback Ollama endpoint. | If the local runtime is not ready, fail clearly. Never call cloud, perform remote curriculum lookup, or send remote usage telemetry. |
+| `cloud-only` | Invoke only the cloud callback in the browser hybrid executor; the shared server AI adapter selects remote providers only. | Do not invoke browser-local generation as a fallback. |
+
+These preferences are execution constraints, not quality hints. In particular, local-only must not silently become automatic when the local model is unavailable. A caller may offer the learner a deliberate way to switch modes, but the runtime cannot make that choice on the learner's behalf.
+
+The browser and server adapters use the same preference names. They still execute different runtimes: browser-local inference stays in the browser, loopback Ollama is local to the server process hosting that adapter, and cloud providers remain server-side. Android native inference is a separate device-local lane and must report local provenance rather than pretending to be a cloud result.
+
 ## Lesson execution
 
 ```text
