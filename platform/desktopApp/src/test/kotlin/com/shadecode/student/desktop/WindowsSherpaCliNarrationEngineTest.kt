@@ -185,6 +185,30 @@ internal class WindowsSherpaCliNarrationEngineTest {
     }
 
     @Test
+    fun `unapproved voice pack is not advertised or executable`() = runBlocking {
+        val workspace = TestWorkspace()
+        try {
+            val runtime = workspace.runtime()
+            val pack = workspace.voicePack(sampleRateHz = 8_000)
+            val engine = workspace.engine(
+                runtimeDirectory = runtime,
+                voicePacks = listOf(pack),
+                defaults = mapOf("en-US" to pack.id),
+                runner = RecordingRunner { },
+                approved = false,
+            )
+
+            assertTrue(engine.capabilities().supportedLanguageTags.isEmpty())
+            assertTrue(engine.capabilities().installedVoicePackIds.isEmpty())
+            assertFailsWith<IllegalArgumentException> {
+                engine.synthesize(DesktopNarrationRequest("Read this.", "en-US", pack.id))
+            }
+        } finally {
+            workspace.close()
+        }
+    }
+
+    @Test
     fun `voice pack filenames cannot escape their directory`() {
         assertFailsWith<IllegalArgumentException> {
             DesktopNarrationVoicePack(
@@ -247,11 +271,36 @@ internal class WindowsSherpaCliNarrationEngineTest {
             voicePacks: Collection<DesktopNarrationVoicePack>,
             defaults: Map<String, String>,
             runner: DesktopNarrationProcessRunner,
-        ) = WindowsSherpaCliNarrationEngine(
+            approved: Boolean = true,
+        ): WindowsSherpaCliNarrationEngine {
+            val releases = voicePacks.map { pack ->
+                val directory = root.resolve("voice-packs").resolve(pack.id)
+                DesktopNarrationVoicePackRelease(
+                    id = pack.id,
+                    version = "1.0.0",
+                    languageTag = pack.languageTag,
+                    modelFormat = "vits",
+                    modelSha256 = sha256(directory.resolve(pack.modelFileName)),
+                    tokensSha256 = sha256(directory.resolve(pack.tokensFileName)),
+                    licenceName = "Test model licence",
+                    licenceUrl = "https://example.org/model-licence",
+                    licenceSummary = "Test-only permission fixture.",
+                    datasetName = "Test-only dataset",
+                    datasetProvenanceUrl = "https://example.org/dataset",
+                    datasetLicenceName = "Test dataset licence",
+                    datasetLicenceUrl = "https://example.org/dataset-licence",
+                    attributionText = "Test fixture attribution",
+                    redistributionAllowed = true,
+                    commercialUseAllowed = true,
+                    approvedForProduction = approved,
+                )
+            }
+            return WindowsSherpaCliNarrationEngine(
             runtimeDirectory = runtimeDirectory,
             voicePacksDirectory = root.resolve("voice-packs"),
             temporaryDirectory = temporaryDirectory,
             voicePacks = voicePacks,
+            voicePackReleases = releases,
             defaultVoicePackIdsByLanguage = defaults,
             processRunner = runner,
             runtimeVerifier = { directory ->
@@ -261,6 +310,13 @@ internal class WindowsSherpaCliNarrationEngineTest {
             },
             isWindows = true,
         )
+        }
+
+        private fun sha256(path: Path): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            digest.update(Files.readAllBytes(path))
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
 
         fun close() {
             if (!Files.exists(root)) return
