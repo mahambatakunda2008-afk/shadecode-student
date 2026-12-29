@@ -648,4 +648,43 @@ class NativeExamAttemptCasPersistenceTest {
         }
     }
 
-}
+
+    @Test
+    fun coordinatorRejectsRecoveryCopyWithNoReadableQuestionsBeforeOccupyingActiveSlot() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val account = "malformed-recovery-${UUID.randomUUID()}"
+        val session = NativeSession("test-token", "", account, "learner@example.test")
+        val db = NativeDatabase.get(context, account)
+        val recoveryId = UUID.randomUUID().toString()
+        val attemptId = UUID.randomUUID().toString()
+        val copy = NativeExamAttemptRecoveryCopyEntity(
+            recoveryId = recoveryId,
+            accountId = account,
+            sourceArchiveId = UUID.randomUUID().toString(),
+            originalAttemptId = "original-attempt",
+            recoveredAttemptId = attemptId,
+            payloadJson = JSONObject().apply {
+                put("userId", account)
+                put("attemptId", attemptId)
+                put("status", "active")
+                put("subject", "Mathematics")
+                put("paperJson", """{"title":"Malformed paper"}""")
+                put("questionsJson", """[{"id":"","question":"","marks":0}]""")
+                put("answersJson", "{}")
+            }.toString(),
+            recoveredAt = System.currentTimeMillis(),
+        )
+        try {
+            db.examAttemptRecoveryCopies().insert(copy)
+            val result = runCatching {
+                NativeExamAttemptCasCoordinator.activateRecoveryCopyIfAbsent(context, session, recoveryId)
+            }
+            assertTrue("A recovery copy with no readable questions must be rejected.", result.isFailure)
+            assertEquals(null, db.examAttempts().get(account))
+            assertEquals(1, db.examAttemptRecoveryCopies().forAccount(account).size)
+        } finally {
+            db.close()
+            context.deleteDatabase(NativeDatabase.databaseName(account))
+        }
+    }
+\n}\n
