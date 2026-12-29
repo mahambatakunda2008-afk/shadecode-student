@@ -17,6 +17,8 @@ on:
   push:
     branches: [main]
     paths:
+      - "src/lib/ai-core/execution-mode.ts"
+      - "src/lib/ai-core/execution-mode.test.ts"
       - "src/lib/ai.ts"
       - "src/lib/ai.provider-chain.test.ts"
       - "src/lib/ai-core/provider-plan.ts"
