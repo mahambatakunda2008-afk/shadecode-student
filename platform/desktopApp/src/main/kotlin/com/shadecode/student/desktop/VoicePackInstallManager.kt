@@ -1,0 +1,188 @@
+package com.shadecode.student.desktop
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
+import java.security.MessageDigest
+import java.util.Properties
+import java.util.UUID
+
+internal enum class VoicePackAsset(val fileName: String, val maximumBytes: Long) {
+    MODEL("model.onnx", 512L * 1024 * 1024),
+    TOKENS("tokens.txt", 16L *  1024 * 1024),
+    LEXICON("lexicon.txt", 64L * 1024 * 1024),
+}
+
+/**
+ * Installs only assets whose bytes match the hashes in an authenticated,
+ * production-eligible release. Asset locations are transport hints: SHA-256
+ * pins in the signed release remain the content trust anchor.
+ */
+internal class VoicePackInstallManager(
+    private val rootDirectory: Path = DesktopAppPaths.dataDirectory().resolve("voice-packs"),
+    private val fetchAsset: suspend (URI, Path, Long) -> Unit = ::downloadHttpsAsset,
+) {
+    suspend fun install(
+        release: DesktopNarrationVoicePackRelease,
+        assetLocations: Map<VoicePackAsset, URI>,
+        licenceAccepted: Boolean,
+    ): Path = withContext(Dispatchers.IO) {
+        require(licenceAccepted) {
+            "The voice-pack model and dataset licences must be reviewed and accepted before download."
+        }
+        release.requireProductionEligible()
+        require(assetLocations.keys == VoicePackAsset.entries.toSet()) {
+            "A model, tokens and lexicon asset location are required."
+        }
+        assetLocations.values.forEach(::requireSafeHttpsUri)
+
+        val root = rootDirectory.toAbsolutePath().normalize()
+        val packRoot = root.resolve(release.id).normalize()
+        require(packRoot.startsWith(root)) { "Voice-pack identity escapes the installation directory." }
+        val destination = packRoot.resolve(release.version).normalize()
+        require(destination.startsWith(packRoot)) { "Voice-pack version escapes its installation directory." }
+        Files.createDirectories(packRoot)
+
+        if (isVerifiedInstall(destination, release)) return@withContext destination
+
+        val staging = packRoot.resolve(".staging-${UUID.randomUUID()}")
+        Files.createDirectory(staging)
+        try {
+            val expectedHashes = mapOf(
+                VoicePackAsset.MODEL to release.modelSha256,
+                VoicePackAsset.TOKENS to release.tokensSha256,
+                VoicePackAsset.LEXICON to release.lexiconSha256,
+            )
+            for (asset in VoicePackAsset.entries) {
+                currentCoroutineContext().ensureActive()
+                val target = staging.resolve(asset.fileName)
+                fetchAsset(assetLocations.getValue(asset), target, asset.maximumBytes)
+                require(Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
+                    "Downloaded voice-pack asset is missing or is not a regular file."
+                }
+                require(Files.size(target) in 1..asset.maximumBytes) {
+                    "Downloaded ${asset.name.lowercase()} asset exceeds its permitted size."
+                }
+                require(sha256(target) == expectedHashes.getValue(asset)) {
+                    "Downloaded ${asset.name.lowercase()} asset failed SHA-256 verification."
+                }
+            }
+            writeManifest(staging, release)
+            require(isVerifiedInstall(staging, release)) {
+                "The staged voice pack failed its final integrity check."
+            }
+
+            if (Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) {
+                require(!Files.isSymbolicLink(destination)) { "Refusing to replace a symbolic-link voice-pack directory." }
+                deleteTree(destination)
+            }
+            Files.move(staging, destination, StandardCopyOption.ATOMIC_MOVE)
+            destination
+        } finally {
+            if (Files.exists(staging, LinkOption.NOFOLLOW_LINKS)) deleteTree(staging)
+        }
+    }
+
+    fun isVerifiedInstall(directory: Path, release: DesktopNarrationVoicePackRelease): Boolean {
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(directory)) return false
+        val expected = mapOf(
+            VoicePackAsset.MODEL to release.modelSha256,
+            VoicePackAsset.TOKENS to release.tokensSha256,
+            VoicePackAsset.LEXICON to release.lexiconSha256,
+        )
+        return expected.all { (asset, hash) ->
+            val file = directory.resolve(asset.fileName)
+            Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) &&
+                !Files.isSymbolicLink(file) &&
+                runCatching { Files.size(file) in 1..asset.maximumBytes && sha256(file) == hash }.getOrDefault(false)
+        }
+    }
+
+    private fun writeManifest(directory: Path, release: DesktopNarrationVoicePackRelease) {
+        val properties = Properties().apply {
+            setProperty("id", release.id)
+            setProperty("version", release.version)
+            setProperty("languageTag", release.languageTag)
+            setProperty("modelSha256", release.modelSha256)
+            setProperty("tokensSha256", release.tokensSha256)
+            setProperty("lexiconSha256", release.lexiconSha256)
+        }
+        Files.newOutputStream(directory.resolve("voice-pack.properties"), StandardOpenOption.CREATE_NEW).use {
+            properties.store(it, "Shadecode Student verified voice pack")
+        }
+    }
+
+    private fun requireSafeHttpsUri(uri: URI) {
+        require(uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.host.isNullOrBlank() &&
+            uri.userInfo == null &&
+            uri.fragment == null
+        ) { "Voice-pack asset URLs must be absolute HTTPS URLs without credentials or fragments." }
+    }
+
+    private fun sha256(path: Path): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        Files.newInputStream(path).use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private suspend fun downloadHttpsAsset(uri: URI, target: Path, maximumBytes: Long) {
+        val connection = uri.toURL().openConnection() as? HttpURLConnection
+            ?: throw IllegalArgumentException("Unsupported voice-pack asset transport.")
+        try {
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 120_000
+            connection.instanceFollowRedirects = false
+            connection.requestMethod = "GET"
+            connection.connect()
+            require(connection.responseCode == HttpURLConnection.HTTP_OK) {
+                "Voice-pack asset server returned HTTP ${connection.responseCode}."
+            }
+            val declaredLength = connection.contentLengthLong
+            require(declaredLength == -1L || declaredLength in 1..maximumBytes) {
+                "Voice-pack asset declares an invalid or excessive content length."
+            }
+            connection.inputStream.use { input ->
+                Files.newOutputStream(target, StandardOpenOption.CREATE_NEW).use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var total = 0L
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= maximumBytes) { "Voice-pack asset exceeds its download limit." }
+                        output.write(buffer, 0, count)
+                    }
+                    require(total > 0L && (declaredLength == -1L || total == declaredLength)) {
+                        "Voice-pack asset download was empty or incomplete."
+                    }
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun deleteTree(path: Path) {
+        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return
+        Files.walk(path).use { paths ->
+            paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+        }
+    }
+}
