@@ -19,7 +19,7 @@ class NativeCortexOrchestrator(
         level: String,
         executionMode: NativeExecutionMode = NativeExecutionMode.AUTO,
     ): NativeLessonEntity? {
-        // A recent account-scoped cloud-memory snapshot enriches offline teaching without requiring a connection.
+        // Locally persisted, account-scoped learner context enriches offline teaching without a network request.
         val learnerMemory = withContext(Dispatchers.IO) {
             runCatching {
                 NativeStore(NativeRuntimeContext.require())
