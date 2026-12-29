@@ -668,7 +668,22 @@ class NativeExamAttemptCasPersistenceTest {
             savedAt = 1000,
             deadlineMillis = 0,
         )
-        val localPayload = local.toCasPayload(account).toString()
+        val localPayload = JSONObject().apply {
+            put("userId", account)
+            put("attemptId", attemptId)
+            put("status", "active")
+            put("subject", local.subject)
+            put("paperJson", local.paperJson)
+            put("questionsJson", local.questionsJson)
+            put("answersJson", local.answersJson)
+            put("secondsLeft", local.secondsLeft)
+            put("taking", local.taking)
+            put("savedAt", local.savedAt)
+            put("deadlineMillis", local.deadlineMillis)
+            put("submissionPending", local.submissionPending)
+            put("currentQuestionIndex", local.currentQuestionIndex)
+            put("reportJson", JSONObject.NULL)
+        }.toString()
         val cloudPayload = JSONObject().apply {
             put("userId", account)
             put("attemptId", attemptId)
