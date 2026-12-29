@@ -16,6 +16,16 @@ internal class NativeRuntimeCoordinator {
 
     fun <T> withLock(action: () -> T): T = synchronized(lock, action)
 
+    /**
+     * Checks cancellation/closure only after acquiring the native gate. A
+     * coroutine cancelled while waiting therefore never starts JNI work.
+     * Once action begins, native inference remains non-interruptible.
+     */
+    fun <T> withLockIf(shouldProceed: () -> Boolean, action: () -> T): T? =
+        synchronized(lock) {
+            if (!shouldProceed()) null else action()
+        }
+
     fun release(onFinalRelease: () -> Unit) = synchronized(lock) {
         if (activeWrappers > 0) activeWrappers--
         if (activeWrappers == 0) {
