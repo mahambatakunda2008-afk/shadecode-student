@@ -36,6 +36,16 @@ const ALLOW_PAID_AI = process.env.ALLOW_PAID_AI === "true";
 const OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL?.replace(/\/$/, "") || "";
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen2.5:7b";
 
+function isLoopbackOllamaUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "http:" || url.protocol === "https:") &&
+      ["localhost", "127.0.0.1", "[::1]", "::1"].includes(url.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 // Per-provider memory. A provider that has failed several times in a row is skipped for a short time
 // instead of costing every request its full budget, so working providers later in the chain are reached
 // sooner. One probe request per provider tests recovery once the pause ends. State is per server instance.
@@ -76,6 +86,11 @@ export interface CallAIOptions {
   shareChainBudget?: boolean;
   /** Force remote providers only; prevents a server-local Ollama response being mislabelled as cloud. */
   remoteOnly?: boolean;
+  /**
+   * Explicit execution boundary. local-only never uses hosted providers,
+   * curriculum network lookups, or remote usage telemetry.
+   */
+  executionMode?: "auto" | "local-only" | "remote-only";
 }
 
 function fetchWithTimeout(url: string, options: RequestInit, timeout: number): Promise<Response> {
@@ -94,6 +109,7 @@ export function groqModelChain(override = process.env.GROQ_MODEL): string[] {
 
 export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOptions = {}): Promise<string | null> {
   const { userId, feature = "ai_assistant", subfeature = "generate", media = [] } = options;
+  const localOnly = options.executionMode === "local-only";
   const maxChainMs = Math.max(3000, Math.min(options.maxChainMs ?? DEFAULT_MAX_CHAIN_MS, 60000));
   const perProviderMaxMs = Math.max(1000, Math.min(options.perProviderMaxMs ?? DEFAULT_PER_PROVIDER_MAX_MS, maxChainMs));
   // Start the overall clock before curriculum lookup so grounding cannot silently consume
@@ -117,7 +133,7 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
         ? `${prompt}${curriculumContext}`
         : `${prompt}\n\n=== CURRICULUM SAFETY NOTE ===\nNo verified board-specific curriculum context was available. Do not claim board-specific syllabus alignment, required scope, terminology, or assessment style. Teach the requested topic as general educational material.\n=== END CURRICULUM SAFETY NOTE ===`;
     }
-  } else if (userId) {
+  } else if (userId && !localOnly) {
     let groundingTimer: ReturnType<typeof setTimeout> | undefined;
     try {
       const timeoutSentinel = Symbol("curriculum-grounding-timeout");
@@ -151,6 +167,8 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   const promptTokens = Math.ceil(groundedPrompt.length / 4);
 
   function logResult(params: { provider: string; model: string; startTime: number; success: boolean; text?: string; err?: unknown }) {
+    // Strict local-only requests must not phone home for usage analytics.
+    if (localOnly) return;
     const telemetry = logAIUsage({ userId, feature, subfeature, provider: params.provider, model: params.model, promptTokens, completionTokens: params.text ? Math.ceil(params.text.length / 4) : 0, latencyMs: Date.now() - params.startTime, success: params.success, errorMessage: params.err instanceof Error ? params.err.message : params.err ? String(params.err) : undefined, errorCode: params.err instanceof Error ? params.err.constructor.name : undefined, requestMetadata: { promptLength: groundedPrompt.length, maxTokens, maxChainMs, perProviderMaxMs, curriculumGrounding: curriculumGroundingAvailable, curriculumGroundingReason } }).catch(() => undefined);
     let telemetryTimer: ReturnType<typeof setTimeout> | undefined;
     const telemetryBudget = new Promise<void>(resolve => {
@@ -166,7 +184,11 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
   // receives only availability flags, never secret values.
   const providerPlan = buildProviderPlanFromConfig({
     providers: {
-      ollama: { enabled: Boolean(OLLAMA_BASE_URL), endpointAvailable: Boolean(OLLAMA_BASE_URL) },
+      ollama: {
+        enabled: Boolean(OLLAMA_BASE_URL),
+        endpointAvailable: Boolean(OLLAMA_BASE_URL) &&
+          (!localOnly || isLoopbackOllamaUrl(OLLAMA_BASE_URL)),
+      },
       gemini: { enabled: true, credentialsAvailable: Boolean(process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY_3 || process.env.GEMINI_API_KEY_4) },
       groq: { enabled: true, credentialsAvailable: Boolean(process.env.GROQ_API_KEY) },
       openrouter: { enabled: true, credentialsAvailable: Boolean(process.env.OPENROUTER_API_KEY) },
@@ -176,7 +198,9 @@ export async function callAI(prompt: string, maxTokens = 2000, options: CallAIOp
     },
     policy: {
       preferLocal: Boolean(options.preferLocal),
-      remoteOnly: Boolean(options.remoteOnly),
+      remoteOnly: options.executionMode === "remote-only" ||
+        (options.executionMode !== "local-only" && Boolean(options.remoteOnly)),
+      localOnly,
       allowPaidAI: ALLOW_PAID_AI,
       hasMedia: Boolean(media.length),
       shareChainBudget: Boolean(options.shareChainBudget),
