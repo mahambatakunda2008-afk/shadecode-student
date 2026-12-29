@@ -20,6 +20,13 @@ class NativeCortexExecutionPolicyTest {
     }
 
     @Test
+    fun warmupRespectsTheSelectedExecutionLane() {
+        assertTrue(NativeExecutionPolicy.mayWarmLocalModel(NativeExecutionMode.AUTO))
+        assertTrue(NativeExecutionPolicy.mayWarmLocalModel(NativeExecutionMode.LOCAL_ONLY))
+        assertFalse(NativeExecutionPolicy.mayWarmLocalModel(NativeExecutionMode.CLOUD_ONLY))
+    }
+
+    @Test
     fun cloudOnlyNeverRunsOnDeviceModels() {
         val permission = NativeExecutionPolicy.permissions(NativeExecutionMode.CLOUD_ONLY)
         assertFalse(permission.mayUseLocal)
