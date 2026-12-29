@@ -795,4 +795,38 @@ class NativeExamAttemptCasPersistenceTest {
             context.deleteDatabase(NativeDatabase.databaseName(account))
         }
     }
+
+    @Test
+    fun cloudRestoreRejectsUnreadableQuestionsBeforeOccupyingActiveSlot() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val account = "cloud-bad-questions-${UUID.randomUUID()}"
+        val attemptId = "cloud-attempt-${UUID.randomUUID()}"
+        val session = NativeSession("test-token", "", account, "learner@example.test")
+        val cloudRow = JSONObject().apply {
+            put("user_id", account)
+            put("attempt_id", attemptId)
+            put("server_revision", 4)
+            put("status", "active")
+            put("payload", JSONObject().apply {
+                put("userId", account)
+                put("attemptId", attemptId)
+                put("status", "active")
+                put("subject", "Mathematics")
+                put("paperJson", """{"title":"Cloud paper"}""")
+                put("questionsJson", """[{"id":"","question":"","marks":0}]""")
+                put("answersJson", "{}")
+                put("secondsLeft", 300)
+            })
+        }
+        val result = runCatching {
+            NativeExamAttemptCasCoordinator.restoreCloudSnapshot(context, session, cloudRow)
+        }
+        try {
+            assertTrue("Unreadable cloud questions must be rejected before restore.", result.isFailure)
+            assertEquals(null, NativeDatabase.get(context, account).examAttempts().get(account))
+        } finally {
+            NativeDatabase.get(context, account).close()
+            context.deleteDatabase(NativeDatabase.databaseName(account))
+        }
+    }
 \n}\n
