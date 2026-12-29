@@ -40,6 +40,7 @@ class LlamaCppRuntimeLifecycleTest {
 
         val operationEntered = CountDownLatch(1)
         val allowOperationToFinish = CountDownLatch(1)
+        val releaseAttempting = CountDownLatch(1)
         val releaseFinished = CountDownLatch(1)
         val unloaded = AtomicBoolean(false)
 
@@ -53,10 +54,12 @@ class LlamaCppRuntimeLifecycleTest {
         assertTrue(operationEntered.await(1, TimeUnit.SECONDS))
 
         val release = Thread {
+            releaseAttempting.countDown()
             coordinator.release { unloaded.set(true) }
             releaseFinished.countDown()
         }
         release.start()
+        assertTrue(releaseAttempting.await(1, TimeUnit.SECONDS))
 
         // The release callback must not run while the native operation owns the gate.
         assertFalse(releaseFinished.await(100, TimeUnit.MILLISECONDS))
