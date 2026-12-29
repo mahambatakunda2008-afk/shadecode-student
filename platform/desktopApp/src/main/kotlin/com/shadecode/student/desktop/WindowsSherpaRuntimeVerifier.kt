@@ -4,15 +4,15 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.security.MessageDigest
+import java.util.Properties
 
 /**
  * Fails closed unless the normalized per-user runtime matches the pinned
  * Sherpa-ONNX Windows x64 CLI payload's verified dependency files.
  *
  * The upstream archive hash is checked by the installer before extraction.
- * This verifier checks installed DLL integrity again before the engine is
- * advertised as available. The CLI executable is size-checked here; its
- * provenance is anchored by the installer-verified archive.
+ * This verifier checks installed DLL integrity and the CLI executable hash
+ * recorded by the installer after verifying the complete pinned archive.
  */
 internal object WindowsSherpaRuntimeVerifier {
     private const val EXECUTABLE_NAME = "sherpa-onnx-offline-tts.exe"
@@ -32,12 +32,13 @@ internal object WindowsSherpaRuntimeVerifier {
     )
 
     fun verify(directory: Path): Boolean =
-        verify(directory, EXECUTABLE_BYTES, DLL_PINS)
+        verify(directory, EXECUTABLE_BYTES, DLL_PINS, requireInstallerManifest = true)
 
     internal fun verify(
         directory: Path,
         executableBytes: Long,
         dllPins: List<RuntimeDllPin>,
+        requireInstallerManifest: Boolean = false,
     ): Boolean = runCatching {
         val root = directory.toAbsolutePath().normalize()
         require(Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS))
@@ -45,6 +46,21 @@ internal object WindowsSherpaRuntimeVerifier {
         val executable = root.resolve(EXECUTABLE_NAME)
         require(Files.isRegularFile(executable, LinkOption.NOFOLLOW_LINKS))
         require(Files.size(executable) == executableBytes)
+        if (requireInstallerManifest) {
+            val manifest = root.resolve("runtime.properties")
+            require(Files.isRegularFile(manifest, LinkOption.NOFOLLOW_LINKS))
+            val properties = Properties().apply {
+                Files.newInputStream(manifest).use(::load)
+            }
+            require(properties.getProperty("runtime") == "sherpa-onnx-cli")
+            require(properties.getProperty("version") == "2.0.4")
+            require(properties.getProperty("platform") == "windows-x64")
+            require(properties.getProperty("archive.sha256") ==
+                "111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc")
+            val recordedExecutableHash = properties.getProperty("executable.sha256")
+            require(recordedExecutableHash.matches(Regex("[a-f0-9]{64}")))
+            require(sha256(executable) == recordedExecutableHash)
+        }
 
         val expectedNames = dllPins.map { it.fileName }.toSet()
         require(expectedNames.size == dllPins.size)
