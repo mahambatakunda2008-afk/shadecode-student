@@ -121,3 +121,11 @@ This is installer-core groundwork only. It is not yet connected to the signed ca
 The Windows narration engine now resolves approved voice packs from the install manager's versioned layout: `voice-packs/<id>/<version>/`. Before advertising a pack, it checks the local install manifest against the exact approved release identity, language and three asset hashes, then independently hashes the model, tokens and lexicon files. Symlinked pack directories, manifests and assets are rejected. This aligns engine discovery with the installer output and prevents an arbitrary folder with matching filenames from being treated as installed.
 
 The engine still receives its approved release records and local voice metadata from its caller. The signed catalogue is not yet fetched from a remote endpoint, and there is no learner-facing install/consent flow or playback UI. Current-head compilation and tests remain pending.
+
+
+### Voice-pack filesystem hardening (2026-12-29)
+
+- Corrected the engine's asset-file guard so symbolic links are rejected explicitly; a symlink no longer passes because it points to a regular file.
+- Added an engine regression test that creates a symlink to byte-identical model data and verifies the pack is not advertised.
+- The installer now rejects a symbolic-link installation root or pack root before any asset fetch. Added a regression test proving the fetch callback is not invoked.
+- These are source and test additions only. Current-head CI/build/test results are not yet available; do not treat them as passed.
