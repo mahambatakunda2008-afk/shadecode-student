@@ -28,10 +28,12 @@ internal class DesktopNarrationVoicePackReleaseTest {
     fun rejectsNonHttpsProvenanceAndMalformedChecksums() {
         val release = validRelease().copy(
             modelSha256 = "not-a-hash",
+            lexiconSha256 = "bad-lexicon-hash",
             datasetProvenanceUrl = "http://example.org/dataset",
         )
         val blockers = release.productionBlockers().joinToString(" ")
         assertContains(blockers, "Model SHA-256")
+        assertContains(blockers, "Lexicon SHA-256")
         assertContains(blockers, "must use HTTPS")
     }
 
