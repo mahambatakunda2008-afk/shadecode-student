@@ -3,15 +3,18 @@ package com.shadecode.student
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /** Real GGUF runtime backed by llama.cpp through JNI. */
 class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
     private val modelManager = NativeLocalModelManager(context.applicationContext)
 
     private val closed = AtomicBoolean(false)
+    private val activeGenerationId = AtomicLong(0)
 
     init {
         System.loadLibrary("shadecode_cortex_native")
@@ -34,6 +37,7 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         } ?: false
     }
 
+    @OptIn(InternalCoroutinesApi::class)
     override suspend fun generate(modelId: String, prompt: String, maxTokens: Int): String? = withContext(Dispatchers.Default) {
         val job = currentCoroutineContext()[Job] ?: return@withContext null
         if (closed.get() || !job.isActive) return@withContext null
@@ -43,9 +47,33 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         val modelPath = modelManager.modelFile(model).absolutePath
         nativeCoordinator.withLockIf({ !closed.get() && job.isActive }) {
             if (!ensureNativeModelLoaded(modelPath)) return@withLockIf null
-            nativeGenerate(formatGemmaPrompt(prompt, MAX_PROMPT_CHARS), maxTokens.coerceIn(16, 512))
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
+            val generationId = nextGenerationId.incrementAndGet()
+            val cancellationHandle = job.invokeOnCompletion(
+                onCancelling = true,
+                invokeImmediately = true
+            ) { cause ->
+                if (cause != null) nativeCancelGeneration(generationId)
+            }
+            if (!nativeBeginGeneration(generationId)) {
+                cancellationHandle.dispose()
+                return@withLockIf null
+            }
+            activeGenerationId.set(generationId)
+            try {
+                if (!job.isActive || closed.get()) {
+                    nativeCancelGeneration(generationId)
+                    return@withLockIf null
+                }
+                nativeGenerate(
+                    formatGemmaPrompt(prompt, MAX_PROMPT_CHARS),
+                    maxTokens.coerceIn(16, 512),
+                    generationId
+                )?.trim()?.takeIf { it.isNotBlank() }
+            } finally {
+                nativeEndGeneration(generationId)
+                activeGenerationId.compareAndSet(generationId, 0)
+                cancellationHandle.dispose()
+            }
         }
     }
 
@@ -64,8 +92,9 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        // Final release takes the same coordinator lock as generation. It waits
-        // for in-flight JNI work without blocking Compose disposal / the UI thread.
+        // Signal active inference before final release waits for the native gate.
+        activeGenerationId.get().takeIf { it != 0L }?.let(::nativeCancelGeneration)
+        // Final release takes the same coordinator lock as generation.
         Thread({
             nativeCoordinator.release {
                 if (nativeIsLoaded()) nativeUnload()
@@ -90,7 +119,10 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
 
     private external fun nativeLoad(path: String): Boolean
     private external fun nativeIsLoaded(): Boolean
-    private external fun nativeGenerate(prompt: String, maxTokens: Int): String?
+    private external fun nativeBeginGeneration(generationId: Long): Boolean
+    private external fun nativeCancelGeneration(generationId: Long)
+    private external fun nativeEndGeneration(generationId: Long)
+    private external fun nativeGenerate(prompt: String, maxTokens: Int, generationId: Long): String?
     private external fun nativeUnload()
 
     companion object {
@@ -98,5 +130,6 @@ class LlamaCppRuntime(context: Context) : NativeLocalModelRuntime {
         // multiple runtime wrappers. Every native call and final release uses this gate.
         private val nativeCoordinator = NativeRuntimeCoordinator()
         private const val MAX_PROMPT_CHARS = 12_000
+        private val nextGenerationId = AtomicLong(0)
     }
 }
