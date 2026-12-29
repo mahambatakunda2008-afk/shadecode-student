@@ -243,11 +243,17 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
         auto tokens = common_tokenize(g_context, text, true, true);
         if (tokens.empty()) return nullptr;
 
-        // Reserve context space for the requested answer. Keep the beginning
-        // (tutoring instructions) and end (the student's latest question/working)
-        // when an unusually long prompt must be shortened.
-        const int limit = std::max(16, std::min(static_cast<int>(maxTokens), 512));
-        const size_t promptBudget = static_cast<size_t>(std::max(128, kContext - limit - 16));
+        // Budget against the context that llama.cpp actually created, not the
+        // requested target. Some models advertise a shorter training context.
+        const size_t contextLimit = static_cast<size_t>(llama_n_ctx(g_context));
+        if (contextLimit <= 16) return nullptr;
+
+        // Reserve room for the answer and one safety position. Never force a
+        // minimum prompt budget that could exceed a small model context.
+        const size_t availableForGeneration = contextLimit - 1;
+        const size_t requestedLimit = static_cast<size_t>(std::max(1, std::min(static_cast<int>(maxTokens), 512)));
+        const size_t limit = std::min(requestedLimit, availableForGeneration);
+        const size_t promptBudget = contextLimit - limit - 1;
         if (tokens.size() > promptBudget) {
             const size_t headCount = std::min(static_cast<size_t>(384), promptBudget / 3);
             const size_t tailCount = promptBudget - headCount;
@@ -268,7 +274,7 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
         llama_pos position = static_cast<llama_pos>(tokens.size());
         auto * vocab = llama_model_get_vocab(g_model);
 
-        for (int i = 0; i < limit; ++i) {
+        for (size_t i = 0; i < limit; ++i) {
             const llama_token next = llama_sampler_sample(g_sampler, g_context, -1);
             llama_sampler_accept(g_sampler, next);
             if (llama_vocab_is_eog(vocab, next)) break;
