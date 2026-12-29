@@ -47,6 +47,7 @@ internal class DesktopNarrationVoicePackReleaseTest {
         modelFormat = "vits",
         modelSha256 = "a".repeat(64),
         tokensSha256 = "b".repeat(64),
+        lexiconSha256 = "c".repeat(64),
         licenceName = "Example model licence",
         licenceUrl = "https://example.org/model-licence",
         licenceSummary = "Explicitly permits commercial redistribution.",
