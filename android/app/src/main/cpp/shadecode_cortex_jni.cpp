@@ -7,7 +7,6 @@
 #include <limits>
 #include <new>
 #include <exception>
-#include <atomic>
 #include <cstdint>
 #include <unistd.h>
 
@@ -19,6 +18,7 @@
 #include "inference_recovery.h"
 #include "generation_budget.h"
 #include "generation_loop.h"
+#include "generation_cancellation.h"
 
 namespace {
 constexpr int kContext = 2048;
@@ -29,15 +29,12 @@ llama_model * g_model = nullptr;
 llama_context * g_context = nullptr;
 llama_batch g_batch{};
 llama_sampler * g_sampler = nullptr;
-std::atomic<uint64_t> g_active_generation_id{0};
-std::atomic<uint64_t> g_cancelled_generation_id{0};
+shadecode::native::GenerationCancellation g_generation_cancellation;
 
-// Called by llama.cpp's CPU graph executor. It reads atomics only and never
-// touches JNI or mutable llama state, so it is safe from worker threads.
+// Called by llama.cpp's CPU graph executor. It reads atomic request state only
+// and never touches JNI or mutable llama state, so it is safe from worker threads.
 bool generation_cancelled(void *) {
-    const uint64_t active = g_active_generation_id.load(std::memory_order_acquire);
-    return active != 0 &&
-        g_cancelled_generation_id.load(std::memory_order_acquire) == active;
+    return g_generation_cancellation.is_cancelled();
 }
 
 bool batch_has_storage() {
@@ -253,7 +250,7 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject, jstring prompt, jint maxTokens, jlong generationId) {
     try {
         const uint64_t requestId = static_cast<uint64_t>(generationId);
-        if (requestId == 0 || g_active_generation_id.load(std::memory_order_acquire) != requestId ||
+        if (!g_generation_cancellation.is_active(requestId) ||
             generation_cancelled(nullptr)) return nullptr;
         if (!runtime_ready()) return nullptr;
 
@@ -334,30 +331,19 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_shadecode_student_LlamaCppRuntime_nativeBeginGeneration(JNIEnv *, jobject, jlong generationId) {
     const uint64_t requestId = static_cast<uint64_t>(generationId);
-    if (requestId == 0) return JNI_FALSE;
-    g_cancelled_generation_id.store(0, std::memory_order_release);
-    g_active_generation_id.store(requestId, std::memory_order_release);
-    return JNI_TRUE;
+    return g_generation_cancellation.begin(requestId) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_shadecode_student_LlamaCppRuntime_nativeCancelGeneration(JNIEnv *, jobject, jlong generationId) {
     const uint64_t requestId = static_cast<uint64_t>(generationId);
-    if (requestId != 0 && g_active_generation_id.load(std::memory_order_acquire) == requestId) {
-        g_cancelled_generation_id.store(requestId, std::memory_order_release);
-    }
+    g_generation_cancellation.cancel(requestId);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_shadecode_student_LlamaCppRuntime_nativeEndGeneration(JNIEnv *, jobject, jlong generationId) {
     const uint64_t requestId = static_cast<uint64_t>(generationId);
-    uint64_t expected = requestId;
-    if (requestId != 0 && g_active_generation_id.compare_exchange_strong(
-            expected, 0, std::memory_order_acq_rel)) {
-        uint64_t cancelled = requestId;
-        g_cancelled_generation_id.compare_exchange_strong(
-            cancelled, 0, std::memory_order_acq_rel);
-    }
+    g_generation_cancellation.end(requestId);
 }
 
 extern "C" JNIEXPORT void JNICALL
