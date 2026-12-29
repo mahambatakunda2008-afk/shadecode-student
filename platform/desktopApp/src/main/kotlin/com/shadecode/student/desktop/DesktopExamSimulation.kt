@@ -254,12 +254,13 @@ internal fun DesktopExamSimulation(
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Button(enabled = !busy && casCoordinator != null, onClick = {
+                    val coordinator = casCoordinator ?: return@Button
                     busy = true
                     error = null
                     scope.launch {
                         try {
                             persistCurrent()
-                            when (val outcome = casCoordinator?.keepLocalAfterConflict(learnerId, conflicted.attemptId)) {
+                            when (val outcome = coordinator.keepLocalAfterConflict(learnerId, conflicted.attemptId)) {
                                 is DesktopExamAttemptCasCoordinator.Outcome.Synced -> {
                                     selected = store.get(learnerId, conflicted.attemptId)
                                     refreshAttempts()
@@ -269,7 +270,10 @@ internal fun DesktopExamSimulation(
                                     notice = "The cloud changed again. Both versions remain available for review."
                                 is DesktopExamAttemptCasCoordinator.Outcome.QueuedForRetry ->
                                     notice = "The keep-local operation is saved and will need a retry."
-                                else -> notice = "The conflict could not be resolved yet."
+                                DesktopExamAttemptCasCoordinator.Outcome.NoLocalAttempt ->
+                                    notice = "No local attempt is available to keep."
+                                DesktopExamAttemptCasCoordinator.Outcome.AlreadyInConflict ->
+                                    notice = "Resolve the existing conflict before keeping the local copy."
                             }
                         } catch (failure: Exception) {
                             error = failure.message ?: "Could not resolve the exam conflict."
@@ -277,12 +281,13 @@ internal fun DesktopExamSimulation(
                     }
                 }) { Text("Keep this device's copy") }
                 Button(enabled = !busy && casCoordinator != null, onClick = {
+                    val coordinator = casCoordinator ?: return@Button
                     busy = true
                     error = null
                     scope.launch {
                         try {
                             persistCurrent()
-                            val kept = casCoordinator?.keepCloudAfterConflict(learnerId, conflicted.attemptId) == true
+                            val kept = coordinator.keepCloudAfterConflict(learnerId, conflicted.attemptId)
                             if (!kept) {
                                 notice = "The local attempt changed or the conflict is stale. Nothing was replaced."
                             } else {
