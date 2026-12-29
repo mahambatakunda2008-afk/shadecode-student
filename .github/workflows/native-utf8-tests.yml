@@ -11,6 +11,8 @@ on:
       - "android/app/src/main/cpp/inference_recovery.h"
       - "tests/native/inference_recovery_test.cpp"
       - "tests/native/runtime_init_transaction_test.cpp"
+      - "android/app/src/main/cpp/generation_budget.h"
+      - "tests/native/generation_budget_test.cpp"
       - ".github/workflows/native-utf8-tests.yml"
   push:
     branches: [main]
@@ -22,6 +24,10 @@ on:
       - "tests/native/batch_storage_test.cpp"
       - "android/app/src/main/cpp/runtime_init_transaction.h"
       - "tests/native/runtime_init_transaction_test.cpp"
+      - "android/app/src/main/cpp/inference_recovery.h"
+      - "tests/native/inference_recovery_test.cpp"
+      - "android/app/src/main/cpp/generation_budget.h"
+      - "tests/native/generation_budget_test.cpp"
       - ".github/workflows/native-utf8-tests.yml"
 permissions:
   contents: read
@@ -46,3 +52,7 @@ jobs:
         run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/inference_recovery_test.cpp -o inference_recovery_test
       - name: Run inference failure and retry tests
         run: ./inference_recovery_test
+      - name: Compile generation budget test bench
+        run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/generation_budget_test.cpp -o generation_budget_test
+      - name: Run generation budget edge cases
+        run: ./generation_budget_test
