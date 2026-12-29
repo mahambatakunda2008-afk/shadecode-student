@@ -50,7 +50,7 @@ internal object WindowsSherpaRuntimeVerifier {
             val manifest = root.resolve("runtime.properties")
             require(Files.isRegularFile(manifest, LinkOption.NOFOLLOW_LINKS))
             val properties = Properties().apply {
-                Files.newInputStream(manifest).use(::load)
+                Files.newInputStream(manifest).use { input -> load(input) }
             }
             require(properties.getProperty("runtime") == "sherpa-onnx-cli")
             require(properties.getProperty("version") == "2.0.4")
