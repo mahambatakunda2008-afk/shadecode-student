@@ -160,3 +160,10 @@ The engine still receives its approved release records and local voice metadata 
 - When enabled by a future approved installation, playback runs in a coroutine and exposes a stop action. The audio player owns and closes the output sink when playback finishes, fails or is cancelled.
 - Added focused tests for section text assembly, omission of empty fields and the request-length bound.
 - This wires the learner experience to the playback pipeline but does not create a usable voice catalogue. No approved production voice or language is configured. Current-head compile/test validation and physical Windows audio acceptance remain pending.
+
+
+### Voice-pack root symlink rejection (2026-12-29)
+
+- Engine discovery now rejects a symbolic-link voice-pack root before resolving any pack ID/version beneath it. Previously, child-level checks did not protect against a symlink at the configured root itself.
+- Added a regression test that moves a fixture pack directory behind a symlinked root and verifies the voice is not advertised.
+- This is a source-level security hardening change. Current-head compilation and test execution are still required; no pass is claimed.
