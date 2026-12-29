@@ -1,7 +1,10 @@
 package com.shadecode.student
 
-import org.junit.Assert.assertFalse
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class NativeCortexExecutionPolicyTest {
@@ -31,5 +34,67 @@ class NativeCortexExecutionPolicyTest {
         val permission = NativeExecutionPolicy.permissions(NativeExecutionMode.CLOUD_ONLY)
         assertFalse(permission.mayUseLocal)
         assertTrue(permission.mayUseCloud)
+    }
+
+    @Test
+    fun localOnlyRunsLocalAndNeverCallsCloudWhenLocalFails() = runBlocking {
+        var localCalls = 0
+        var cloudCalls = 0
+
+        val result = executeNativeWithPolicy(
+            NativeExecutionMode.LOCAL_ONLY,
+            local = { localCalls++; null },
+            cloud = { cloudCalls++; "cloud" },
+        )
+
+        assertNull(result)
+        assertEquals(1, localCalls)
+        assertEquals(0, cloudCalls)
+    }
+
+    @Test
+    fun cloudOnlySkipsLocalAndCallsCloud() = runBlocking {
+        var localCalls = 0
+        var cloudCalls = 0
+
+        val result = executeNativeWithPolicy(
+            NativeExecutionMode.CLOUD_ONLY,
+            local = { localCalls++; "local" },
+            cloud = { cloudCalls++; "cloud" },
+        )
+
+        assertEquals("cloud", result)
+        assertEquals(0, localCalls)
+        assertEquals(1, cloudCalls)
+    }
+
+    @Test
+    fun automaticModeFallsBackToCloudAfterLocalFailure() = runBlocking {
+        var localCalls = 0
+        var cloudCalls = 0
+
+        val result = executeNativeWithPolicy(
+            NativeExecutionMode.AUTO,
+            local = { localCalls++; null },
+            cloud = { cloudCalls++; "cloud" },
+        )
+
+        assertEquals("cloud", result)
+        assertEquals(1, localCalls)
+        assertEquals(1, cloudCalls)
+    }
+
+    @Test
+    fun automaticModeReturnsLocalResultWithoutCallingCloud() = runBlocking {
+        var cloudCalls = 0
+
+        val result = executeNativeWithPolicy(
+            NativeExecutionMode.AUTO,
+            local = { "local" },
+            cloud = { cloudCalls++; "cloud" },
+        )
+
+        assertEquals("local", result)
+        assertEquals(0, cloudCalls)
     }
 }
