@@ -81,3 +81,8 @@ This is policy groundwork, not a voice catalogue or a downloadable model. No voi
 ## Metadata-only voice catalogue foundation (2026-12-29)
 
 The desktop module now includes `DesktopNarrationVoicePackCatalogue`. It filters candidate release records through the production approval policy, rejects duplicate ID/version identities, exposes blocked candidates with explicit reasons for diagnostics, and returns selectable releases in deterministic language/ID/version order. The catalogue is intentionally empty by default: no voice is advertised until a future trusted catalogue loader supplies a fully eligible release record. This is not a signed remote catalogue, downloader, installed-pack verifier or playback integration. Tests cover the empty state, filtering, diagnostics and duplicate rejection; current-head execution remains pending.
+
+
+### Engine enforcement of voice-pack approval (2026-12-29)
+
+The Windows Sherpa engine now requires a production-eligible release record for every installed voice it advertises. It matches the approved release ID, language tag and VITS format, then verifies the installed model and tokens SHA-256 values against that record before exposing the pack through runtime capabilities. Missing, blocked, mismatched or modified packs are omitted and cannot be selected. This closes the previous gap where callers could pass arbitrary local voice-pack metadata directly to the engine. The lexicon is still required to exist but is not yet independently checksum-pinned; a future release manifest must add that before production voice installation is enabled. Tests now include an unapproved-pack rejection case. Current-head compilation and test execution remain pending.
