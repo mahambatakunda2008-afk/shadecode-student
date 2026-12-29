@@ -66,8 +66,6 @@ int main() {
         ++checks;
     }
 
-    std::cout << "Generation loop checks passed: " << checks << "\n";
-
     // EOG after ordinary tokens returns only the visible tokens before it.
     {
         int next = 0;
@@ -80,7 +78,7 @@ int main() {
         );
         if (!result.success || !result.stopped_by_eog ||
             result.tokens != std::vector<int>({1, 2}) || next != 3) {
-            std::cerr << "EOG after content returned an incorrect token sequence\\n";
+            std::cerr << "EOG after content returned an incorrect token sequence\n";
             return 1;
         }
         ++checks;
@@ -98,11 +96,12 @@ int main() {
         );
         if (!result.success || result.stopped_by_eog ||
             !result.tokens.empty() || sampled != 0) {
-            std::cerr << "zero token budget performed generation\\n";
+            std::cerr << "zero token budget performed generation\n";
             return 1;
         }
         ++checks;
     }
 
+    std::cout << "Generation loop checks passed: " << checks << "\n";
     return 0;
 }
