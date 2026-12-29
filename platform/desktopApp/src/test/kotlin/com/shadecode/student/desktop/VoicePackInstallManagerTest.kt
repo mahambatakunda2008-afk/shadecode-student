@@ -1,0 +1,112 @@
+package com.shadecode.student.desktop
+
+import kotlinx.coroutines.runBlocking
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.MessageDigest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+internal class VoicePackInstallManagerTest {
+    @Test
+    fun requiresLicenceAcceptanceBeforeAnyAssetFetch() = runBlocking {
+        var fetchCount = 0
+        val manager = VoicePackInstallManager(
+            rootDirectory = Files.createTempDirectory("shadecode-voice-test"),
+            fetchAsset = { _, _, _ -> fetchCount++ },
+        )
+        assertFailsWith<IllegalArgumentException> {
+            manager.install(release(), locations(), licenceAccepted = false)
+        }
+        assertEquals(0, fetchCount)
+    }
+
+    @Test
+    fun installsOnlyAssetsMatchingAllThreePinnedHashes() = runBlocking {
+        val root = Files.createTempDirectory("shadecode-voice-test")
+        val assets = mapOf(
+            VoicePackAsset.MODEL to "model fixture".toByteArray(),
+            VoicePackAsset.TOKENS to "tokens fixture".toByteArray(),
+            VoicePackAsset.LEXICON to "lexicon fixture".toByteArray(),
+        )
+        val release = release(assets)
+        val manager = VoicePackInstallManager(root) { uri, target, _ ->
+            Files.write(target, assets.getValue(VoicePackAsset.entries.first { uri.path.endsWith(it.fileName) }))
+        }
+
+        val installed = manager.install(release, locations(), licenceAccepted = true)
+
+        assertTrue(manager.isVerifiedInstall(installed, release))
+        assertTrue(Files.isRegularFile(installed.resolve("voice-pack.properties")))
+        assertEquals(setOf("model.onnx", "tokens.txt", "lexicon.txt", "voice-pack.properties"),
+            Files.list(installed).use { it.map { path -> path.fileName.toString() }.toList().toSet() })
+    }
+
+    @Test
+    fun rejectsAssetHashMismatchAndCleansStagingDirectory() = runBlocking {
+        val root = Files.createTempDirectory("shadecode-voice-test")
+        val manager = VoicePackInstallManager(root) { _, target, _ -> Files.write(target, "tampered".toByteArray()) }
+
+        assertFailsWith<IllegalArgumentException> {
+            manager.install(release(), locations(), licenceAccepted = true)
+        }
+        val packRoot = root.resolve("test-en").toFile()
+        assertFalse(packRoot.exists() && packRoot.listFiles().orEmpty().any { it.name.startsWith(".staging-") })
+    }
+
+    @Test
+    fun rejectsNonHttpsAssetLocationsBeforeFetching() = runBlocking {
+        var fetchCount = 0
+        val manager = VoicePackInstallManager(
+            rootDirectory = Files.createTempDirectory("shadecode-voice-test"),
+            fetchAsset = { _, _, _ -> fetchCount++ },
+        )
+        val invalid = locations().toMutableMap().apply {
+            this[VoicePackAsset.MODEL] = URI("http://example.org/model.onnx")
+        }
+        assertFailsWith<IllegalArgumentException> {
+            manager.install(release(), invalid, licenceAccepted = true)
+        }
+        assertEquals(0, fetchCount)
+    }
+
+    private fun locations() = mapOf(
+        VoicePackAsset.MODEL to URI("https://assets.example.org/model.onnx"),
+        VoicePackAsset.TOKENS to URI("https://assets.example.org/tokens.txt"),
+        VoicePackAsset.LEXICON to URI("https://assets.example.org/lexicon.txt"),
+    )
+
+    private fun release(
+        assets: Map<VoicePackAsset, ByteArray> = mapOf(
+            VoicePackAsset.MODEL to "model".toByteArray(),
+            VoicePackAsset.TOKENS to "tokens".toByteArray(),
+            VoicePackAsset.LEXICON to "lexicon".toByteArray(),
+        ),
+    ) = DesktopNarrationVoicePackRelease(
+        id = "test-en",
+        version = "1.0.0",
+        languageTag = "en-ZW",
+        modelFormat = "vits",
+        modelSha256 = assets.getValue(VoicePackAsset.MODEL).sha256(),
+        tokensSha256 = assets.getValue(VoicePackAsset.TOKENS).sha256(),
+        lexiconSha256 = assets.getValue(VoicePackAsset.LEXICON).sha256(),
+        licenceName = "Test model licence",
+        licenceUrl = "https://example.org/model-licence",
+        licenceSummary = "Test-only fixture.",
+        datasetName = "Test dataset",
+        datasetProvenanceUrl = "https://example.org/dataset",
+        datasetLicenceName = "Test dataset licence",
+        datasetLicenceUrl = "https://example.org/dataset-licence",
+        attributionText = "Test attribution",
+        redistributionAllowed = true,
+        commercialUseAllowed = true,
+        approvedForProduction = true,
+    )
+
+    private fun ByteArray.sha256(): String =
+        MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
+}
