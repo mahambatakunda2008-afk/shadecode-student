@@ -1,6 +1,6 @@
 # Windows offline narration runtime contract
 
-**Status:** pinned CI-proven runtime candidate; installer and redistribution are not approved.
+**Status:** pinned CI-proven runtime candidate; consent-gated installer core implemented, UI integration and redistribution review remain pending.
 **Decision date:** 2026-12-29
 **Target:** Windows x64, Sherpa-ONNX CLI, offline synthesis only.
 
@@ -42,7 +42,7 @@ The eventual installer must be an explicit learner-initiated optional download. 
 9. Re-verify installed files before execution. Do not elevate privileges or write to the application install directory.
 10. Remove staging files on success, failure or cancellation.
 
-The desktop engine currently expects a normalized runtime directory containing `sherpa-onnx-offline-tts.exe`, `onnxruntime.dll` and `onnxruntime_providers_shared.dll`. The installer, not the engine, is responsible for creating this layout from the upstream archive's `bin/` and `lib/` directories.
+The desktop engine currently expects a normalized runtime directory containing `sherpa-onnx-offline-tts.exe`, `onnxruntime.dll` and `onnxruntime_providers_shared.dll`. `WindowsSherpaRuntimeInstaller` now downloads the pinned archive, verifies its exact byte length and SHA-256 before extraction, rejects unsafe TAR paths and link entries, extracts only the three required files with strict size limits, writes an installer manifest containing the executable SHA-256, verifies the staged runtime, and atomically activates a versioned per-user installation. Installation requires an explicit runtime-licence acceptance argument and is restricted to Windows. The previous version is preserved because new versions are installed into a separate versioned directory. The active pointer is updated only after verification.
 
 ## Redistribution and licence gate
 
@@ -64,7 +64,7 @@ No Shona, isiNdebele, Zimbabwean English or code-switching voice pack is approve
 - MSI, EXE and MSIX install/upgrade/uninstall validation.
 - Cold start, real-time factor, peak RAM, disk footprint and physical-device playback.
 
-A successful archive download, unit test, DLL load or hosted CI run alone is not a release-ready narration feature.
+The installer core is not yet connected to a learner-facing settings flow. The runtime licence and notices still need to be surfaced for informed acceptance, and a clean Windows test must exercise download, extraction, rollback, cancellation and the active pointer. A successful archive download, unit test, DLL load or hosted CI run alone is not a release-ready narration feature.
 
 ## Evidence source
 
