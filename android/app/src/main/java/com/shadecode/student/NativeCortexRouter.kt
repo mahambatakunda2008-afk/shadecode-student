@@ -83,6 +83,9 @@ data class NativeExecutionPermission(
 )
 
 object NativeExecutionPolicy {
+    /** Model preparation consumes local resources and is forbidden in cloud-only mode. */
+    fun mayWarmLocalModel(mode: NativeExecutionMode): Boolean = permissions(mode).mayUseLocal
+
     fun permissions(mode: NativeExecutionMode): NativeExecutionPermission = when (mode) {
         NativeExecutionMode.AUTO -> NativeExecutionPermission(mayUseLocal = true, mayUseCloud = true)
         NativeExecutionMode.LOCAL_ONLY -> NativeExecutionPermission(mayUseLocal = true, mayUseCloud = false)
