@@ -2,6 +2,12 @@ name: Android App
 
 on:
   workflow_dispatch:
+    inputs:
+      run_gguf_inference:
+        description: "Download the checksum-pinned Gemma GGUF and run real on-emulator inference"
+        required: false
+        default: false
+        type: boolean
   pull_request:
     paths:
       - "android/**"
@@ -128,6 +134,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Download checksum-pinned GGUF test model
+        if: github.event_name == 'workflow_dispatch' && inputs.run_gguf_inference
+        working-directory: .
+        run: |
+          set -euo pipefail
+          MODEL="android/Gemma-3-270M-IT-Q4_K_M.gguf"
+          URL="https://huggingface.co/gguf-org/gemma-3-270m-it-gguf/resolve/main/gemma-3-270m-it-q4_k_m.gguf?download=true"
+          curl --fail --location --retry 3 --output "$MODEL" "$URL"
+          echo "55aed1673d2f3014a739732c659c4995fc57abf6e4e9c68462fb2ceee820ea2f  $MODEL" | sha256sum --check
+          test "$(stat -c%s "$MODEL")" -le 419430400
+
       - name: Enable KVM for emulator
         if: vars.RUN_ANDROID_EMULATOR_SMOKE_TEST != 'false'
         run: |
@@ -154,9 +171,17 @@ jobs:
           emulator-boot-timeout: 300
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
+            set -eu
+            adb wait-for-device
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell monkey -p com.shadecode.student.debug 1
             adb shell pm path com.shadecode.student.debug
+            if [ -f Gemma-3-270M-IT-Q4_K_M.gguf ]; then
+              adb push Gemma-3-270M-IT-Q4_K_M.gguf /data/local/tmp/Gemma-3-270M-IT-Q4_K_M.gguf
+              adb shell run-as com.shadecode.student.debug mkdir -p files/cortex-models
+              adb shell run-as com.shadecode.student.debug cp /data/local/tmp/Gemma-3-270M-IT-Q4_K_M.gguf files/cortex-models/gemma-3-270m-it-q4_k_m.gguf
+              gradle :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.cortex_gguf_integration=true --stacktrace --no-daemon
+            fi
 
       - name: Report Android emulator smoke-test result
         if: always() && steps.android_emulator.outcome == 'failure'
