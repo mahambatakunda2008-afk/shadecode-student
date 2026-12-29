@@ -15,6 +15,7 @@
 #include "batch_storage.h"
 #include "runtime_init_transaction.h"
 #include "inference_recovery.h"
+#include "generation_budget.h"
 
 namespace {
 constexpr int kContext = 2048;
@@ -243,17 +244,13 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject,
         auto tokens = common_tokenize(g_context, text, true, true);
         if (tokens.empty()) return nullptr;
 
-        // Budget against the context that llama.cpp actually created, not the
-        // requested target. Some models advertise a shorter training context.
-        const size_t contextLimit = static_cast<size_t>(llama_n_ctx(g_context));
-        if (contextLimit <= 2) return nullptr;
-
-        // Reserve room for the answer and one safety position. Never force a
-        // minimum prompt budget that could exceed a small model context.
-        const size_t availableForGeneration = contextLimit - 2;
-        const size_t requestedLimit = static_cast<size_t>(std::max(1, std::min(static_cast<int>(maxTokens), 512)));
-        const size_t limit = std::min(requestedLimit, availableForGeneration);
-        const size_t promptBudget = contextLimit - limit - 1;
+        // Budget against llama.cpp's actual context. Keep at least one prompt
+        // token and one spare position, even for unusually small model contexts.
+        const auto budget = shadecode::native::make_generation_budget(
+            static_cast<size_t>(llama_n_ctx(g_context)), static_cast<int>(maxTokens));
+        if (!budget.valid) return nullptr;
+        const size_t limit = budget.generation_tokens;
+        const size_t promptBudget = budget.prompt_tokens;
         if (tokens.size() > promptBudget) {
             const size_t headCount = std::min(static_cast<size_t>(384), promptBudget / 3);
             const size_t tailCount = promptBudget - headCount;
