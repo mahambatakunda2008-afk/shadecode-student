@@ -65,7 +65,7 @@ class NativeCortexOrchestrator(
     private fun buildLessonPrompt(subject: String, topic: String, level: String, learnerMemory: String): String = """
 You are Cortex, Shadecode Student's offline teaching engine.
 Teach $topic in $subject to a $level student.
-${if (learnerMemory.isNotBlank()) "Learner context (private, provisional learning signals):\\n$learnerMemory\\nTreat these as hints, not proof of mastery." else ""}
+${if (learnerMemory.isNotBlank()) "Learner context (private, provisional learning signals):\n$learnerMemory\nTreat these as hints, not proof of mastery." else ""}
 Return ONLY JSON with this shape:
 {"title":"specific title","description":"short description","difficulty":"intermediate","blocks":[{"type":"concept|definition|formula|example|checkpoint|misconception|application|practice|summary|tip","title":"heading","content":"substantive teaching content"}]}
 Use 8-12 useful blocks. Teach understanding, not a generic summary. Include precise definitions, intuition, worked reasoning, common mistakes and practice. Use LaTeX for mathematics. Do not invent citations.
