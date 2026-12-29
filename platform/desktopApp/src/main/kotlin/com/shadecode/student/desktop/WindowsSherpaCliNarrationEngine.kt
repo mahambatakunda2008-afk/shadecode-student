@@ -160,9 +160,12 @@ internal class WindowsSherpaCliNarrationEngine(
         ) {
             return null
         }
-        if (!Files.isRegularFile(model, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(model) ||
-            !Files.isRegularFile(tokens, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(tokens) ||
-            !Files.isRegularFile(lexicon, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(lexicon)
+        if (Files.isSymbolicLink(model) ||
+            Files.isSymbolicLink(tokens) ||
+            Files.isSymbolicLink(lexicon) ||
+            !Files.isRegularFile(model, LinkOption.NOFOLLOW_LINKS) ||
+            !Files.isRegularFile(tokens, LinkOption.NOFOLLOW_LINKS) ||
+            !Files.isRegularFile(lexicon, LinkOption.NOFOLLOW_LINKS)
         ) {
             return null
         }
