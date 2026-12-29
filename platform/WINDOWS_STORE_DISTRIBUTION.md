@@ -91,7 +91,7 @@ The app must be usable for its described purpose and must not imply that a featu
 
 The Store-first MSIX route is also the preferred Windows notification foundation.
 
-Use Windows App SDK `AppNotificationManager` to build/register local app notifications. For reminders scheduled while the app is running, use the documented scheduled-notification API (`ScheduledToastNotification` / `AddToSchedule`) and reconcile it whenever a reminder is created, edited, cancelled, completed or when the app starts.
+The current packaged helper uses the Windows Runtime `Windows.Data.Xml.Dom.XmlDocument` API to build toast XML and `Windows.UI.Notifications.ToastNotificationManager`, `ToastNotifier`, and `ScheduledToastNotification` to schedule, list and cancel notifications. It does not currently use Windows App SDK `AppNotificationManager` or `AppNotificationBuilder`. Reconcile schedules whenever a reminder is created, edited, cancelled, completed or when the app starts.
 
 A scheduled app notification can appear while the main app is not running. Windows documents a five-minute delivery window; if the PC is off beyond that window, Windows may drop the notification. On next launch, reconcile overdue reminders and present an honest missed-reminder state. Do not promise delivery while the PC is powered off.
 
