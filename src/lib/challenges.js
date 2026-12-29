@@ -22,19 +22,18 @@ export async function getTodayChallenge() {
   const supabase = getSupabaseServerClient();
   const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
 
-  const { data: challenge, error } = await supabase
+  const { data: rows, error } = await supabase
     .from('daily_challenges')
     .select('*')
     .eq('date', today)
-    .single();
+    .limit(1);
 
-  // PGRST116 is the error code for 'No rows found' when using .single()
-  if (error && error.code !== 'PGRST116') {
+  if (error) {
     console.error('Error fetching daily challenge in lib:', error);
     throw new Error('Failed to fetch daily challenge.');
   }
 
-  return challenge || null;
+  return rows?.[0] ?? null;
 }
 
 /**

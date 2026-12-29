@@ -514,7 +514,15 @@ export async function getMemory(userId: string): Promise<CortexUserMemory> {
   if (!userId?.trim()) return { ...DEFAULT_USER_MEMORY };
   try {
     const supabase = createClient();
-    const { data, error } = await supabase.from("cortex_memory").select("*").eq("user_id", userId).single();
+    // A missing memory row is normal for a first-time learner. Read a
+    // bounded array instead of PostgREST object mode so zero rows return 200 []
+    // rather than generating a noisy 406/PGRST116 response.
+    const { data: rows, error } = await supabase
+      .from("cortex_memory")
+      .select("*")
+      .eq("user_id", userId)
+      .limit(1);
+    const data = rows?.[0] ?? null;
     if (!error && data) {
       const memory = mapDatabaseMemory(data as Record<string, any>);
       if (canUseDeviceMemory()) {
