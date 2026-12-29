@@ -1,9 +1,9 @@
 #include <jni.h>
-#include <android/log.h>
 #include <algorithm>
 #include <string>
 #include <vector>
 #include <utility>
+#include <cstdlib>
 #include <unistd.h>
 
 #include "llama.h"
@@ -19,23 +19,74 @@ llama_context * g_context = nullptr;
 llama_batch g_batch{};
 llama_sampler * g_sampler = nullptr;
 
-void cleanup() {
-    if (g_sampler) { llama_sampler_free(g_sampler); g_sampler = nullptr; }
-    if (g_batch.token) { llama_batch_free(g_batch); g_batch = {}; }
-    if (g_context) { llama_free(g_context); g_context = nullptr; }
-    if (g_model) { llama_model_free(g_model); g_model = nullptr; }
+bool batch_has_storage() {
+    return g_batch.token || g_batch.embd || g_batch.pos || g_batch.n_seq_id ||
+           g_batch.seq_id || g_batch.logits;
 }
 
-std::string jstring_to_string(JNIEnv * env, jstring value) {
-    if (!value) return {};
+void cleanup() {
+    if (g_sampler) {
+        llama_sampler_free(g_sampler);
+        g_sampler = nullptr;
+    }
+    if (batch_has_storage()) {
+        llama_batch_free(g_batch);
+        g_batch = {};
+    }
+    if (g_context) {
+        llama_free(g_context);
+        g_context = nullptr;
+    }
+    if (g_model) {
+        llama_model_free(g_model);
+        g_model = nullptr;
+    }
+}
+
+bool init_batch(int32_t token_capacity, int32_t sequence_capacity) {
+    // llama_batch_init() allocates several buffers without checking each
+    // allocation. Under memory pressure it can dereference a null seq_id
+    // array before returning. Allocate the same public batch layout safely.
+    g_batch = {};
+    g_batch.token = static_cast<llama_token *>(std::calloc(token_capacity, sizeof(llama_token)));
+    g_batch.pos = static_cast<llama_pos *>(std::calloc(token_capacity, sizeof(llama_pos)));
+    g_batch.n_seq_id = static_cast<int32_t *>(std::calloc(token_capacity, sizeof(int32_t)));
+    g_batch.seq_id = static_cast<llama_seq_id **>(
+        std::calloc(static_cast<size_t>(token_capacity) + 1, sizeof(llama_seq_id *)));
+    g_batch.logits = static_cast<int8_t *>(std::calloc(token_capacity, sizeof(int8_t)));
+
+    if (!g_batch.token || !g_batch.pos || !g_batch.n_seq_id ||
+        !g_batch.seq_id || !g_batch.logits) {
+        return false;
+    }
+
+    // calloc leaves a null sentinel at seq_id[token_capacity]. Allocate
+    // entries in order so llama_batch_free() can safely release a partial batch.
+    for (int32_t i = 0; i < token_capacity; ++i) {
+        g_batch.seq_id[i] = static_cast<llama_seq_id *>(
+            std::calloc(sequence_capacity, sizeof(llama_seq_id)));
+        if (!g_batch.seq_id[i]) return false;
+    }
+    return true;
+}
+
+bool runtime_ready() {
+    // A model/context/sampler without the batch buffers is not safe to generate with.
+    return g_model && g_context && g_sampler && g_batch.token && g_batch.pos &&
+           g_batch.n_seq_id && g_batch.seq_id && g_batch.logits;
+}
+
+bool jstring_to_string(JNIEnv * env, jstring value, std::string & result) {
+    if (!value) return false;
     const char * raw = env->GetStringUTFChars(value, nullptr);
-    std::string result = raw ? raw : "";
+    if (!raw) return false; // JNI has raised (normally OutOfMemoryError); do not release null.
+    result.assign(raw);
     env->ReleaseStringUTFChars(value, raw);
-    return result;
+    return true;
 }
 
 bool decode(const std::vector<llama_token> & tokens) {
-    if (!g_context) return false;
+    if (!g_context || !runtime_ready()) return false;
     for (size_t offset = 0; offset < tokens.size(); offset += kBatch) {
         const size_t count = std::min(tokens.size() - offset, static_cast<size_t>(kBatch));
         common_batch_clear(g_batch);
@@ -51,12 +102,28 @@ llama_sampler * create_sampler() {
     llama_sampler_chain_params params = llama_sampler_chain_default_params();
     llama_sampler * chain = llama_sampler_chain_init(params);
     if (!chain) return nullptr;
-    llama_sampler_chain_add(chain, llama_sampler_init_top_k(40));
-    llama_sampler_chain_add(chain, llama_sampler_init_top_p(0.95f, 1));
-    llama_sampler_chain_add(chain, llama_sampler_init_temp(0.25f));
+
+    // Build the complete chain before transferring ownership to it. Some
+    // sampler constructors can fail under memory pressure.
+    llama_sampler * top_k = llama_sampler_init_top_k(40);
+    llama_sampler * top_p = llama_sampler_init_top_p(0.95f, 1);
+    llama_sampler * temperature = llama_sampler_init_temp(0.25f);
+    llama_sampler * distribution = llama_sampler_init_dist(0x5CADEC0u);
+    if (!top_k || !top_p || !temperature || !distribution) {
+        if (top_k) llama_sampler_free(top_k);
+        if (top_p) llama_sampler_free(top_p);
+        if (temperature) llama_sampler_free(temperature);
+        if (distribution) llama_sampler_free(distribution);
+        llama_sampler_free(chain);
+        return nullptr;
+    }
+
+    llama_sampler_chain_add(chain, top_k);
+    llama_sampler_chain_add(chain, top_p);
+    llama_sampler_chain_add(chain, temperature);
     // A distribution sampler must terminate the chain. A greedy sampler here
     // would override temperature/top-p and make the configured sampling ineffective.
-    llama_sampler_chain_add(chain, llama_sampler_init_dist(0x5CADEC0u));
+    llama_sampler_chain_add(chain, distribution);
     return chain;
 }
 }
@@ -66,7 +133,12 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeLoad(JNIEnv * env, jobject, jst
     cleanup();
     llama_backend_init();
 
-    const std::string modelPath = jstring_to_string(env, path);
+    std::string modelPath;
+    if (!jstring_to_string(env, path, modelPath) || modelPath.empty()) {
+        llama_backend_free();
+        return JNI_FALSE;
+    }
+
     llama_model_params modelParams = llama_model_default_params();
     g_model = llama_model_load_from_file(modelPath.c_str(), modelParams);
     if (!g_model) {
@@ -89,26 +161,32 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeLoad(JNIEnv * env, jobject, jst
         return JNI_FALSE;
     }
 
-    g_batch = llama_batch_init(kBatch, 0, 1);
+    if (!init_batch(kBatch, 1)) {
+        cleanup();
+        llama_backend_free();
+        return JNI_FALSE;
+    }
+
     g_sampler = create_sampler();
     if (!g_sampler) {
         cleanup();
         llama_backend_free();
         return JNI_FALSE;
     }
-    return JNI_TRUE;
+    return runtime_ready() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_shadecode_student_LlamaCppRuntime_nativeIsLoaded(JNIEnv *, jobject) {
-    return g_model && g_context && g_sampler ? JNI_TRUE : JNI_FALSE;
+    return runtime_ready() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject, jstring prompt, jint maxTokens) {
-    if (!g_model || !g_context || !g_sampler) return nullptr;
+    if (!runtime_ready()) return nullptr;
 
-    const std::string text = jstring_to_string(env, prompt);
+    std::string text;
+    if (!jstring_to_string(env, prompt, text)) return nullptr;
     auto tokens = common_tokenize(g_context, text, true, true);
     if (tokens.empty()) return nullptr;
 
