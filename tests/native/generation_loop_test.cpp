@@ -67,5 +67,42 @@ int main() {
     }
 
     std::cout << "Generation loop checks passed: " << checks << "\n";
+
+    // EOG after ordinary tokens returns only the visible tokens before it.
+    {
+        int next = 0;
+        const auto result = run_generation_loop<int>(
+            8,
+            [&] { return ++next; },
+            [](int) {},
+            [](int token) { return token == 3; },
+            [](int) { return true; }
+        );
+        if (!result.success || !result.stopped_by_eog ||
+            result.tokens != std::vector<int>({1, 2}) || next != 3) {
+            std::cerr << "EOG after content returned an incorrect token sequence\\n";
+            return 1;
+        }
+        ++checks;
+    }
+
+    // A zero generation budget must not sample or decode anything.
+    {
+        int sampled = 0;
+        const auto result = run_generation_loop<int>(
+            0,
+            [&] { ++sampled; return 1; },
+            [](int) {},
+            [](int) { return false; },
+            [](int) { return true; }
+        );
+        if (!result.success || result.stopped_by_eog ||
+            !result.tokens.empty() || sampled != 0) {
+            std::cerr << "zero token budget performed generation\\n";
+            return 1;
+        }
+        ++checks;
+    }
+
     return 0;
 }
