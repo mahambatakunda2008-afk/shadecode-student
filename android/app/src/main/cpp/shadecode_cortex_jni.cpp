@@ -13,6 +13,7 @@
 #include "common.h"
 #include "utf8_codec.h"
 #include "batch_storage.h"
+#include "runtime_init_transaction.h"
 
 namespace {
 constexpr int kContext = 2048;
@@ -163,17 +164,19 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeLoad(JNIEnv * env, jobject, jst
     try {
         cleanup();
         llama_backend_init();
+        auto transaction = shadecode::native::make_initialization_transaction([] {
+            cleanup();
+            llama_backend_free();
+        });
 
         std::string modelPath;
         if (!jstring_to_string(env, path, modelPath) || modelPath.empty()) {
-            llama_backend_free();
             return JNI_FALSE;
         }
 
         llama_model_params modelParams = llama_model_default_params();
         g_model = llama_model_load_from_file(modelPath.c_str(), modelParams);
         if (!g_model) {
-            llama_backend_free();
             return JNI_FALSE;
         }
 
@@ -187,42 +190,32 @@ Java_com_shadecode_student_LlamaCppRuntime_nativeLoad(JNIEnv * env, jobject, jst
 
         g_context = llama_init_from_model(g_model, contextParams);
         if (!g_context) {
-            cleanup();
-            llama_backend_free();
             return JNI_FALSE;
         }
 
         if (!init_batch(kBatch, 1)) {
-            cleanup();
-            llama_backend_free();
             return JNI_FALSE;
         }
 
         g_sampler = create_sampler();
         if (!g_sampler) {
-            cleanup();
-            llama_backend_free();
             return JNI_FALSE;
         }
-        return runtime_ready() ? JNI_TRUE : JNI_FALSE;
+        if (!runtime_ready()) return JNI_FALSE;
+
+        transaction.commit();
+        return JNI_TRUE;
     } catch (const std::bad_alloc &) {
-        cleanup();
-        llama_backend_free();
         throw_java_runtime_exception(env, "Not enough memory to initialise the local AI runtime");
         return JNI_FALSE;
     } catch (const std::exception &) {
-        cleanup();
-        llama_backend_free();
         throw_java_runtime_exception(env, "The local AI runtime failed during initialisation");
         return JNI_FALSE;
     } catch (...) {
-        cleanup();
-        llama_backend_free();
         throw_java_runtime_exception(env, "Unexpected native error during AI runtime initialisation");
         return JNI_FALSE;
     }
 }
-
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_shadecode_student_LlamaCppRuntime_nativeIsLoaded(JNIEnv *, jobject) {
     return runtime_ready() ? JNI_TRUE : JNI_FALSE;
