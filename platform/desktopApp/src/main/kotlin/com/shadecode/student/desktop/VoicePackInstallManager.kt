@@ -182,7 +182,7 @@ internal class VoicePackInstallManager(
     private fun deleteTree(path: Path) {
         if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return
         Files.walk(path).use { paths ->
-            paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+            paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
         }
     }
 }
