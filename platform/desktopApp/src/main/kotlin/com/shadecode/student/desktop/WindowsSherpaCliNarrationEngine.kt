@@ -22,6 +22,7 @@ internal class WindowsSherpaCliNarrationEngine(
     voicePacks: Collection<DesktopNarrationVoicePack>,
     defaultVoicePackIdsByLanguage: Map<String, String> = emptyMap(),
     private val processRunner: DesktopNarrationProcessRunner = WindowsSherpaCliProcessRunner(),
+    runtimeVerifier: (Path) -> Boolean = WindowsSherpaRuntimeVerifier::verify,
     isWindows: Boolean = System.getProperty("os.name").startsWith("Windows", ignoreCase = true),
 ) : DesktopNarrationEngine {
     private val runtimeRoot = runtimeDirectory.toAbsolutePath().normalize()
@@ -33,9 +34,7 @@ internal class WindowsSherpaCliNarrationEngine(
         require(it.size == voicePacks.size) { "Voice-pack IDs must be unique." }
     }
 
-    private val runtimeAvailable = isWindows &&
-        Files.isRegularFile(executable) &&
-        REQUIRED_RUNTIME_FILES.all { Files.isRegularFile(runtimeRoot.resolve(it)) }
+    private val runtimeAvailable = isWindows && runtimeVerifier(runtimeRoot)
 
     private val installedVoicePacks: Map<String, ResolvedVoicePack> =
         if (runtimeAvailable) {
@@ -163,9 +162,5 @@ internal class WindowsSherpaCliNarrationEngine(
     private companion object {
         const val RUNTIME_ID = "sherpa-onnx-cli-windows-x64"
         const val EXECUTABLE_NAME = "sherpa-onnx-offline-tts.exe"
-        val REQUIRED_RUNTIME_FILES = listOf(
-            "onnxruntime.dll",
-            "onnxruntime_providers_shared.dll",
-        )
     }
 }
