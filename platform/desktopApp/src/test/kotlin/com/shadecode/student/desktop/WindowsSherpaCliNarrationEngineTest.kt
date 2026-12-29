@@ -236,6 +236,28 @@ internal class WindowsSherpaCliNarrationEngineTest {
     }
 
     @Test
+    fun `symbolic linked voice pack root is not trusted`() {
+        val workspace = TestWorkspace()
+        try {
+            val runtime = workspace.runtime()
+            val pack = workspace.voicePack(sampleRateHz = 8_000)
+            val linkedRoot = workspace.root.resolve("voice-packs")
+            val actualRoot = workspace.root.resolve("voice-packs-real")
+            Files.move(linkedRoot, actualRoot)
+            Files.createSymbolicLink(linkedRoot, actualRoot)
+
+            val engine = workspace.engine(
+                runtime, listOf(pack), mapOf("en-US" to pack.id), RecordingRunner { },
+            )
+
+            assertFalse(engine.capabilities().installedVoicePackIds.contains(pack.id))
+            assertTrue(engine.capabilities().supportedLanguageTags.isEmpty())
+        } finally {
+            workspace.close()
+        }
+    }
+
+    @Test
     fun `symbolic linked voice assets are not advertised even when hashes match`() {
         val workspace = TestWorkspace()
         try {
