@@ -134,3 +134,12 @@ The Windows narration engine now gates every advertised voice on a production-el
 - Added tests for licence consent, successful installation, asset tampering and non-HTTPS URL rejection.
 - No catalogue endpoint, production signing key, voice asset URL or production voice is configured. The installer is not yet wired to engine pack discovery, learner-facing consent, playback or the lesson reader.
 - Current-head compilation and test execution are pending. Do not treat this source addition as a tested or releasable narration feature.
+
+
+### Versioned voice-pack engine integration (2026-12-29)
+
+- Updated Windows narration engine discovery to consume the installer’s versioned `voice-packs/<id>/<version>/` layout.
+- Requires the install manifest to match the approved release identity, language and all three asset hashes, then independently verifies model, tokens and lexicon bytes before advertising the voice.
+- Rejects symlinked pack directories, manifests and assets.
+- Updated engine test fixtures for the versioned install layout. The signed catalogue still has no remote endpoint, and learner-facing install/consent and playback controls remain outstanding.
+- Current-head build and test execution remain pending. No validation pass is claimed.
