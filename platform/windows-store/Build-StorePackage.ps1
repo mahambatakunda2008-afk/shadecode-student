@@ -38,16 +38,10 @@ if ($launchers.Count -ne 1) {
 $appImage = $launchers[0].Directory.FullName
 $relativeExe = [System.IO.Path]::GetRelativePath($appImage, $launchers[0].FullName).Replace("/", "\")
 $notificationBridgeSource = Join-Path $PSScriptRoot "..\windows-notifications\publish\win-x64"
-$notificationBridgeTarget = Join-Path $appImage "app\windows-notifications"
 $notificationBridgeExe = Join-Path $notificationBridgeSource "Shadecode.WindowsNotifications.exe"
 if (-not (Test-Path -LiteralPath $notificationBridgeExe -PathType Leaf)) {
     throw "Windows notification bridge publish output is missing. Run dotnet publish for platform/windows-notifications before Store packaging."
 }
-if (Test-Path -LiteralPath $notificationBridgeTarget) {
-    Remove-Item -LiteralPath $notificationBridgeTarget -Recurse -Force
-}
-New-Item -ItemType Directory -Force -Path $notificationBridgeTarget | Out-Null
-Copy-Item -Path (Join-Path $notificationBridgeSource "*") -Destination $notificationBridgeTarget -Recurse -Force
 $stageRoot = Join-Path $platformRoot "desktopApp\build\store\stage"
 $appRoot = Join-Path $stageRoot "App"
 $assetsRoot = Join-Path $stageRoot "Assets"
@@ -56,7 +50,12 @@ $outputPackage = Join-Path $outputRoot "ShadecodeStudent-$Version-$Architecture.
 
 if (Test-Path $stageRoot) { Remove-Item -Recurse -Force $stageRoot }
 New-Item -ItemType Directory -Force -Path $appRoot, $assetsRoot, $outputRoot | Out-Null
+
+# Stage a pristine copy first. Store-only files must never mutate the Compose distributable.
 Copy-Item -Path (Join-Path $appImage "*") -Destination $appRoot -Recurse -Force
+$notificationBridgeTarget = Join-Path $appRoot "app\windows-notifications"
+New-Item -ItemType Directory -Force -Path $notificationBridgeTarget | Out-Null
+Copy-Item -Path (Join-Path $notificationBridgeSource "*") -Destination $notificationBridgeTarget -Recurse -Force
 
 # Generate deterministic Store tile assets in the established navy/cyan/blue/purple brand palette.
 Add-Type -AssemblyName System.Drawing
