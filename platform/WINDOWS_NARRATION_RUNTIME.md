@@ -1,0 +1,71 @@
+# Windows offline narration runtime contract
+
+**Status:** pinned CI-proven runtime candidate; installer and redistribution are not approved.
+**Decision date:** 2026-12-29
+**Target:** Windows x64, Sherpa-ONNX CLI, offline synthesis only.
+
+## Verified upstream payload
+
+The isolated Windows runtime spike established this exact upstream archive:
+
+- Upstream release: [sherpa-onnx v2.0.4](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4)
+- Archive: `sherpa-onnx-v2.0.4-win-x64-shared-MT-Release.tar.bz2`
+- Archive size: `33,731,595` bytes
+- Archive SHA-256: `111d4a471e049b65137bef589837f4fdcab4d4732cc4e4a7f2412f16063d41bc`
+- Verified CLI: `bin/sherpa-onnx-offline-tts.exe`
+- CLI size observed in the audit: `3,115,008` bytes
+- Verified model inference path: local CLI subprocess. Direct C API and C++ API model creation crashed with Windows access violation `0xC0000005` on this pinned package and must not be used by the desktop app.
+
+The four DLLs in the upstream `lib/` directory were independently hashed in CI:
+
+| File | Bytes | SHA-256 |
+|---|---:|---|
+| `sherpa-onnx-c-api.dll` | 5,864,960 | `31e8f5556639c8688dee865499f7684f40751bf4b7ffbc506bfdd5d1181991e4` |
+| `sherpa-onnx-cxx-api.dll` | 846,848 | `2d5fe0c4ce08d9ef5d605580fa59d0a0bc0cb1b504ab1b65d50b2ab3efe98cee` |
+| `onnxruntime.dll` | 17,799,168 | `7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25` |
+| `onnxruntime_providers_shared.dll` | 104,960 | `551d0e1fe4c227d8542314ba718d52f4379e0c7bfe729a37c59833a884e27b4d` |
+
+The audit's exact DLL-set check and Windows native-load/export test passed in the isolated runtime workflow. The CLI also initialized the pinned CI-only LJSpeech test model and produced a non-silent mono PCM16 WAV. The test voice is not a production voice and must not be bundled.
+
+## Application install layout
+
+The eventual installer must be an explicit learner-initiated optional download. It must:
+
+1. Download only the pinned upstream archive over HTTPS.
+2. Verify exact archive byte length and SHA-256 before extraction.
+3. Extract into a fresh staging directory using path traversal and symbolic-link protections.
+4. Confirm the expected CLI and dependency files exist; reject unexpected or missing files.
+5. Verify the four DLL sizes and hashes above before accepting the runtime.
+6. Stage the CLI and its verified dependency closure into a versioned per-user directory under `%LOCALAPPDATA%/Shadecode/Student/speech-engine/windows-x64`. The runtime audit identifies the CLI's immediate ONNX DLL dependencies as `onnxruntime.dll` and `onnxruntime_providers_shared.dll`; keep them adjacent to the executable.
+7. Write a local runtime manifest recording upstream version, archive hash, installed file hashes, installation time and licence/notice locations.
+8. Atomically activate the verified version. Preserve the previous working version until the new version passes a launch/smoke check; rollback on failure.
+9. Re-verify installed files before execution. Do not elevate privileges or write to the application install directory.
+10. Remove staging files on success, failure or cancellation.
+
+The desktop engine currently expects a normalized runtime directory containing `sherpa-onnx-offline-tts.exe`, `onnxruntime.dll` and `onnxruntime_providers_shared.dll`. The installer, not the engine, is responsible for creating this layout from the upstream archive's `bin/` and `lib/` directories.
+
+## Redistribution and licence gate
+
+The upstream project identifies Sherpa-ONNX as Apache-2.0, but the inspected archive did not contain a complete per-file notice inventory. Before redistributing runtime binaries, the release must include the authoritative upstream licence and all applicable ONNX Runtime notices. Record the source URLs and exact versions in the installed manifest and include notices in the app's legal/about surface.
+
+Runtime permission is separate from model permission. Every model, tokens file, lexicon, phonemizer, sample and source recording requires its own provenance and licence review. The pinned LJSpeech model is a CI-only fixture. Piper Lessac medium is explicitly excluded from commercial evaluation without separate written permission because its underlying dataset licence is research-only.
+
+No Shona, isiNdebele, Zimbabwean English or code-switching voice pack is approved by this document. Do not infer language support from model filenames or generic multilingual labels.
+
+## Required tests before enabling installation
+
+- Archive size/hash mismatch, interrupted download and retry.
+- ZIP/TAR path traversal, absolute paths, symlinks, duplicate paths, oversized expansion and unexpected entries.
+- DLL filename-set, byte-length and SHA-256 mismatch.
+- Missing CLI/dependency, corrupted install manifest and modified installed binary.
+- Atomic activation, rollback, concurrent install lock, uninstall and cancellation cleanup.
+- Launch and actual synthesis on a clean Windows x64 machine without developer tools or separately installed speech packages.
+- Fully offline synthesis after installation, with no network fallback.
+- MSI, EXE and MSIX install/upgrade/uninstall validation.
+- Cold start, real-time factor, peak RAM, disk footprint and physical-device playback.
+
+A successful archive download, unit test, DLL load or hosted CI run alone is not a release-ready narration feature.
+
+## Evidence source
+
+The detailed source audit and CI run references are maintained on the isolated narration spike branch in `docs/architecture/SHERPA_ONNX_WINDOWS_RUNTIME_DEPENDENCY_AUDIT_2026-12-27.md` and `docs/architecture/WINDOWS_SHADECODE_AUDIO_RUNTIME_PLAN_2026-12-26.md`. This contract records the verified pins on the active Windows foundation branch; it does not claim that the installer, voice-pack approval, playback or lesson integration is implemented.
