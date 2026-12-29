@@ -129,3 +129,12 @@ The engine still receives its approved release records and local voice metadata 
 - Added an engine regression test that creates a symlink to byte-identical model data and verifies the pack is not advertised.
 - The installer now rejects a symbolic-link installation root or pack root before any asset fetch. Added a regression test proving the fetch callback is not invoked.
 - These are source and test additions only. Current-head CI/build/test results are not yet available; do not treat them as passed.
+
+
+### Desktop learner-facing status panel (2026-12-29)
+
+- The desktop app now constructs the Windows Sherpa narration engine against its app-managed runtime and voice-pack directories and exposes a learner-facing **Offline narration** status panel.
+- The panel reports runtime availability, installed voice count and supported languages from the engine capability snapshot. It does not claim that narration is ready when no eligible voice pack is installed.
+- No voice catalogue endpoint, production signing key or approved production voice is currently configured. The voice-library control therefore remains disabled; the panel does not download assets, collect licence acceptance or attempt playback.
+- Added unit coverage for missing-runtime, runtime-without-approved-voices and installed-language status states.
+- This is an honest integration/status milestone, not a completed narration feature. Voice selection, licence review, download flow, audio playback and end-to-end verification remain outstanding.
