@@ -28,8 +28,8 @@ const sharedModules = [
 function normaliseRuntimeImports(source) {
   // Deno requires explicit TypeScript extensions; Node/Next's bundler source does not.
   return source.replace(
-    /(from\\s*["']\\.{1,2}\\/[^"']+)\\.ts(["'])/g,
-    "$1$2",
+    /(from\s+["'])(\.{1,2}\/[^"']+)\.ts(["'])/g,
+    "$1$2$3",
   );
 }
 
@@ -45,19 +45,19 @@ for (const file of sharedModules) {
       readFile(denoPath, "utf8"),
     ]);
   } catch (error) {
-    failures.push(`${file}: missing source or Deno mirror (${error.message})`);
+    failures.push(\`${file}: missing source or Deno mirror (\${error.message})\`);
     continue;
   }
 
   if (normaliseRuntimeImports(source) !== normaliseRuntimeImports(deno)) {
-    failures.push(`${file}: implementation differs after normalising runtime import extensions`);
+    failures.push(\`${file}: implementation differs after normalising runtime import extensions\`);
   }
 }
 
 if (failures.length) {
   console.error("Cortex Node/Deno AI-core parity check failed:");
-  for (const failure of failures) console.error(` - ${failure}`);
+  for (const failure of failures) console.error(\` - \${failure}\`);
   process.exitCode = 1;
 } else {
-  console.log(`Cortex Node/Deno AI-core parity verified for ${sharedModules.length} shared modules.`);
+  console.log(\`Cortex Node/Deno AI-core parity verified for \${sharedModules.length} shared modules.\`);
 }
