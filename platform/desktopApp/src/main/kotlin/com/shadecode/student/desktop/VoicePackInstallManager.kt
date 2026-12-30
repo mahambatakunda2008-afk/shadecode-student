@@ -49,9 +49,26 @@ internal class VoicePackInstallManager(
         require(packRoot.startsWith(root)) { "Voice-pack identity escapes the installation directory." }
         val destination = packRoot.resolve(release.version).normalize()
         require(destination.startsWith(packRoot)) { "Voice-pack version escapes its installation directory." }
+        // Check existing path components before creating descendants. Creating
+        // packRoot first would follow a symlinked root and write outside the
+        // application data directory before the later check could reject it.
+        if (Files.exists(root, LinkOption.NOFOLLOW_LINKS)) {
+            require(!Files.isSymbolicLink(root)) {
+                "Refusing to install through a symbolic-link voice-pack root."
+            }
+        }
+        Files.createDirectories(root)
+        require(Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(root)) {
+            "Voice-pack root is not a real directory."
+        }
+        if (Files.exists(packRoot, LinkOption.NOFOLLOW_LINKS)) {
+            require(!Files.isSymbolicLink(packRoot)) {
+                "Refusing to install through a symbolic-link voice-pack directory."
+            }
+        }
         Files.createDirectories(packRoot)
-        require(!Files.isSymbolicLink(root) && !Files.isSymbolicLink(packRoot)) {
-            "Refusing to install through a symbolic-link voice-pack directory."
+        require(Files.isDirectory(packRoot, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(packRoot)) {
+            "Voice-pack installation directory is not a real directory."
         }
 
         if (isVerifiedInstall(destination, release)) return@withContext destination
@@ -113,7 +130,20 @@ internal class VoicePackInstallManager(
             VoicePackAsset.TOKENS to release.tokensSha256,
             VoicePackAsset.LEXICON to release.lexiconSha256,
         )
-        return expected.all { (asset, hash) ->
+        val manifest = directory.resolve("voice-pack.properties")
+        if (!Files.isRegularFile(manifest, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(manifest)) {
+            return false
+        }
+        val properties = runCatching {
+            Properties().also { value -> Files.newInputStream(manifest).use(value::load) }
+        }.getOrNull() ?: return false
+        val manifestMatches = properties.getProperty("id") == release.id &&
+            properties.getProperty("version") == release.version &&
+            properties.getProperty("languageTag") == release.languageTag &&
+            properties.getProperty("modelSha256") == release.modelSha256 &&
+            properties.getProperty("tokensSha256") == release.tokensSha256 &&
+            properties.getProperty("lexiconSha256") == release.lexiconSha256
+        return manifestMatches && expected.all { (asset, hash) ->
             val file = directory.resolve(asset.fileName)
             Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) &&
                 !Files.isSymbolicLink(file) &&
