@@ -162,3 +162,8 @@ The Windows narration engine now gates every advertised voice on a production-el
 ### Windows lesson narration control (2026-12-29)
 
 The native lesson reader now includes a per-section narration control connected to the local PCM16 audio player. It assembles a bounded request from the current teaching block and enables playback only when the engine exposes an installed default voice for a supported language. Stop/cancellation is wired to the playback session. The production catalogue remains empty, so the control is currently disabled with an explanatory status; no cloud or operating-system speech fallback is used. Section text preparation tests were added. Current-head build/test validation and physical Windows audio acceptance remain pending.
+
+
+### Windows narration progress checkpoint (2026-12-30)
+
+The Windows narration path now includes the signed catalogue verifier/loader, production-eligibility filtering, bounded HTTPS voice-pack installation, versioned pack discovery in the Sherpa engine, local PCM playback, and lesson-reader controls. The app still has no production catalogue endpoint, production trust key or approved production voice pack, so voice downloads and playback remain unavailable in the shipped configuration. The latest installer hardening checks the voice-pack root for symlinks before creating child paths and validates the install manifest as well as asset hashes. Current-head CI/build/test validation is pending; no pass is claimed. See [the narration runtime contract](WINDOWS_NARRATION_RUNTIME.md).
