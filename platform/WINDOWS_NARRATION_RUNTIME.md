@@ -167,3 +167,12 @@ The engine still receives its approved release records and local voice metadata 
 - Engine discovery now rejects a symbolic-link voice-pack root before resolving any pack ID/version beneath it. Previously, child-level checks did not protect against a symlink at the configured root itself.
 - Added a regression test that moves a fixture pack directory behind a symlinked root and verifies the voice is not advertised.
 - This is a source-level security hardening change. Current-head compilation and test execution are still required; no pass is claimed.
+
+
+### Voice-pack installation hardening checkpoint (2026-12-30)
+
+- The installer now checks the configured voice-pack root for a symbolic link before creating the per-pack directory. This avoids following a redirected root and creating files outside the intended app-data tree before rejecting it.
+- The installer now verifies the voice-pack.properties manifest identity, language and three pinned hashes as part of its own installed-pack check, rather than checking only the asset bytes. This prevents a damaged or mismatched manifest from being treated as an already-valid installation.
+- Added regression coverage that verifies a symlinked root is rejected without creating the pack directory in its target, and that a manifest with a mismatched pack identity fails verification.
+- Changes are committed on feat/windows-kmp-foundation in commits 99bd59612ce5fc0c79efb5c1d12adad71f3163cf and 9f886cb91cf73ef65cc566ee9111bf2a663566a6.
+- Current-head GitHub Actions lookup returned no workflow runs for the latest commit. Compilation, tests and Windows acceptance remain unverified for this checkpoint.
