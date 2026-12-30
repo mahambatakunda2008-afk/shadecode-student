@@ -1,7 +1,7 @@
 # SIF-002 Portable AI Core: Source Audit
 
 **Date:** 2026-12-29  
-**Status:** Investigation complete; extraction not yet implemented  
+**Status:** Source audit complete; automated parity gate implemented; single-source extraction remains open  
 **Branch:** `feat/sif-002-portable-ai-core`  
 **Tracking:** [Issue #782](https://github.com/mahambatakunda2008-afk/shadecode-student/issues/782)
 
@@ -78,6 +78,22 @@ A direct relative import from the Edge Function into a canonical TypeScript sour
 - No device enrollment or participant compute/data collection in this milestone.
 - Preserve the versioned v1 contract and truthful execution provenance.
 - No production deployment or traffic switch without explicit approval.
+
+## SIF-002 implementation update (2026-12-30)
+
+A full-content comparison of the five previously differing modules on this branch found that the differences are limited to relative import specifiers: the Deno copies use explicit `.ts` suffixes, while the Node/Next copies omit them. No implementation-body difference was identified in those five files.
+
+The repository now contains:
+
+- `scripts/check-cortex-ai-core-parity.mjs`: explicit manifest of the 15 shared modules; compares Node and Deno source after normalising only relative-import `.ts` suffixes.
+- `npm run check:cortex-ai-core-parity`: local command for the check.
+- CI step in `.github/workflows/ci.yml`: runs the parity check on the normal verification job.
+
+The check is intentionally strict: changes to implementation bodies, module omissions, or missing mirror files fail. The Deno mirror remains in place because Deno needs explicit TypeScript import extensions and the current Node/Next configuration uses bundler resolution with the Supabase function tree excluded from TypeScript compilation. This avoids changing runtime resolution or introducing a workspace migration in this safety milestone.
+
+**Open work:** the physical source duplication has not yet been removed. This PR establishes a regression gate first; a later step can consolidate or generate the Deno mirror once the parity check is green and the runtime compatibility path is proven.
+
+**Validation state:** CI has started for draft PR #783. At the time of this update, the main verification job is still running; no passing result is claimed.
 
 ## Completion evidence required
 
