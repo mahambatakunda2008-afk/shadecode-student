@@ -176,12 +176,7 @@ jobs:
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell monkey -p com.shadecode.student.debug 1
             adb shell pm path com.shadecode.student.debug
-            if [ -f Gemma-3-270M-IT-Q4_K_M.gguf ]; then
-              adb push Gemma-3-270M-IT-Q4_K_M.gguf /data/local/tmp/Gemma-3-270M-IT-Q4_K_M.gguf
-              adb shell run-as com.shadecode.student.debug mkdir -p files/cortex-models
-              adb shell run-as com.shadecode.student.debug cp /data/local/tmp/Gemma-3-270M-IT-Q4_K_M.gguf files/cortex-models/gemma-3-270m-it-q4_k_m.gguf
-              gradle :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.cortex_gguf_integration=true --stacktrace --no-daemon
-            fi
+            if [ -f Gemma-3-270M-IT-Q4_K_M.gguf ]; then adb push Gemma-3-270M-IT-Q4_K_M.gguf /data/local/tmp/Gemma-3-270M-IT-Q4_K_M.gguf && adb shell run-as com.shadecode.student.debug mkdir -p files/cortex-models && adb shell run-as com.shadecode.student.debug cp /data/local/tmp/Gemma-3-270M-IT-Q4_K_M.gguf files/cortex-models/gemma-3-270m-it-q4_k_m.gguf && gradle :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.cortex_gguf_integration=true --stacktrace --no-daemon; fi
 
       - name: Report Android emulator smoke-test result
         if: always() && steps.android_emulator.outcome == 'failure'
