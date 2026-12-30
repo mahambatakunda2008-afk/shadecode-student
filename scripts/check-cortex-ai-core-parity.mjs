@@ -45,19 +45,19 @@ for (const file of sharedModules) {
       readFile(denoPath, "utf8"),
     ]);
   } catch (error) {
-    failures.push(\`${file}: missing source or Deno mirror (\${error.message})\`);
+    failures.push(file + ": missing source or Deno mirror (" + error.message + ")");
     continue;
   }
 
   if (normaliseRuntimeImports(source) !== normaliseRuntimeImports(deno)) {
-    failures.push(\`${file}: implementation differs after normalising runtime import extensions\`);
+    failures.push(file + ": implementation differs after normalising runtime import extensions");
   }
 }
 
 if (failures.length) {
   console.error("Cortex Node/Deno AI-core parity check failed:");
-  for (const failure of failures) console.error(\` - \${failure}\`);
+  for (const failure of failures) console.error(" - " + failure);
   process.exitCode = 1;
 } else {
-  console.log(\`Cortex Node/Deno AI-core parity verified for \${sharedModules.length} shared modules.\`);
+  console.log("Cortex Node/Deno AI-core parity verified for " + sharedModules.length + " shared modules.");
 }
