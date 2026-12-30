@@ -322,6 +322,9 @@ jobs:
       - name: Verify Cortex Edge Function deployment bundle parity
         run: npm run check:cortex-chat-bundle
 
+      - name: Verify Node and Deno Cortex AI-core parity
+        run: npm run check:cortex-ai-core-parity
+
       - name: Install dependencies
         run: npm ci
 
