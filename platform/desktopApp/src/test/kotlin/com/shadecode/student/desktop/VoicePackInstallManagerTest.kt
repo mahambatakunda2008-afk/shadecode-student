@@ -89,6 +89,30 @@ internal class VoicePackInstallManagerTest {
             manager.install(release(), locations(), licenceAccepted = true)
         }
         assertEquals(0, fetchCount)
+        assertFalse(Files.exists(realRoot.resolve("test-en")))
+    }
+
+    @Test
+    fun rejectsInstallWhenManifestDoesNotMatchReleaseMetadata() = runBlocking {
+        val root = Files.createTempDirectory("shadecode-voice-test")
+        val assets = mapOf(
+            VoicePackAsset.MODEL to "model".toByteArray(),
+            VoicePackAsset.TOKENS to "tokens".toByteArray(),
+            VoicePackAsset.LEXICON to "lexicon".toByteArray(),
+        )
+        val release = release(assets)
+        val manager = VoicePackInstallManager(root) { uri, target, _ ->
+            Files.write(target, assets.getValue(VoicePackAsset.entries.first { uri.path.endsWith(it.fileName) }))
+        }
+        val installed = manager.install(release, locations(), licenceAccepted = true)
+        val manifest = installed.resolve("voice-pack.properties")
+        val properties = java.util.Properties().apply {
+            Files.newInputStream(manifest).use(::load)
+            setProperty("id", "different-pack")
+        }
+        Files.newOutputStream(manifest).use { properties.store(it, "tampered fixture") }
+
+        assertFalse(manager.isVerifiedInstall(installed, release))
     }
 
     @Test
