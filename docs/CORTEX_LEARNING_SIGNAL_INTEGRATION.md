@@ -26,6 +26,10 @@ Explainable local report (estimate, uncertainty, trend, review suggestion)
 
 The consumer imports only Student's canonical event type and the existing `learningEventToObservation` trust filter. It deduplicates repeated event IDs and refuses to combine events from multiple learners. Student's 0..100 evidence/confidence scales are normalized to the engine's 0..1 input scale.
 
+### Skill identity
+
+The adapter prefers `LearningEvent.curriculumTopicKey` as the engine's `skillId` when the key is non-empty and no longer than 80 characters. It retains the observed `topicId` as the display label. Legacy events without a usable curriculum key fall back to `topicId`. This is a compatibility bridge, not proof that every producer currently supplies curriculum keys. Producers should populate the canonical key consistently across learning events before cross-syllabus or cross-subject comparisons are treated as reliable.
+
 ## Authority and privacy boundary
 
 - The canonical event stream remains the source of learning evidence.
@@ -45,4 +49,4 @@ The Cortex repository is the canonical source. When the engine changes, update t
 
 ## Tests
 
-`src/lib/intelligence/cortexLearningSignals.test.ts` covers trusted-event filtering, percentage normalization, duplicate replay, cross-learner isolation, input immutability and empty evidence.
+`src/lib/intelligence/cortexLearningSignals.test.ts` covers trusted-event filtering, percentage normalization, canonical curriculum-key preference and legacy fallback, duplicate replay, cross-learner isolation, input immutability and empty evidence.
