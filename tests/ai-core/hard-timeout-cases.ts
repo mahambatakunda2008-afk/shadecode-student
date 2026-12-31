@@ -4,7 +4,7 @@ export const hardTimeoutConformanceCases = [
     operation: "resolve",
     timeoutMs: 100,
     graceMs: 0,
-    expected: { value: "completed" },
+    expected: { timedOut: false, value: "completed" },
   },
   {
     name: "returns a timeout result when the operation never settles",
