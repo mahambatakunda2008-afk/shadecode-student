@@ -101,3 +101,14 @@ internal class DesktopNarrationCatalogueSettingsTest {
         assertTrue(status.message.contains("Refresh failed"))
     }
 }
+
+
+internal class DesktopNarrationLicenceReviewTest {
+    @Test
+    fun requiresSeparateModelAndDatasetAcknowledgements() {
+        assertFalse(voicePackLicenceReviewCanBeAcknowledged(false, false))
+        assertFalse(voicePackLicenceReviewCanBeAcknowledged(true, false))
+        assertFalse(voicePackLicenceReviewCanBeAcknowledged(false, true))
+        assertTrue(voicePackLicenceReviewCanBeAcknowledged(true, true))
+    }
+}
