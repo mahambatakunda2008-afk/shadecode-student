@@ -6,6 +6,8 @@ Deno.test("Cortex provider-attempt matches shared conformance scenarios", async 
   for (const scenario of providerAttemptConformanceCases) {
     await t.step(scenario.name, async () => {
       const trace: string[] = [];
+      const controller = new AbortController();
+      if (scenario.mode === "caller-cancel") controller.abort("caller requested cancellation");
       const result = await executeProviderAttempt({
         canAttempt: () => {
           trace.push(scenario.mode === "policy-skip" ? "policy:deny" : "policy:allow");
@@ -21,7 +23,8 @@ Deno.test("Cortex provider-attempt matches shared conformance scenarios", async 
         },
         getTimeoutMs: () => ("timeoutMs" in scenario ? scenario.timeoutMs : 50),
         graceMs: 0,
-        request: async (timeoutMs: number) => {
+        signal: controller.signal,
+        request: async (timeoutMs: number, _signal: AbortSignal) => {
           trace.push(`request:${timeoutMs}`);
           if (scenario.mode === "throw") throw new Error("provider exploded");
           if (scenario.mode === "timeout") return await new Promise<string>(() => {});
@@ -31,6 +34,7 @@ Deno.test("Cortex provider-attempt matches shared conformance scenarios", async 
         isUsable: (value: string) => value === "answer",
         getCooldownMs: () => 900,
         onSkipped: () => trace.push("skipped"),
+        onCancelled: () => trace.push("cancelled"),
         onSuccess: (value: string, startedAt: number) => trace.push(`success:${value}:${startedAt}`),
         onFailure: (error: unknown, startedAt: number) => {
           const message = error instanceof Error ? error.message : String(error);
