@@ -1,0 +1,74 @@
+name: Native Unicode codec tests
+on:
+  pull_request:
+    paths:
+      - "android/app/src/main/cpp/utf8_codec.h"
+      - "android/app/src/main/cpp/shadecode_cortex_jni.cpp"
+      - "tests/native/utf8_codec_test.cpp"
+      - "android/app/src/main/cpp/batch_storage.h"
+      - "tests/native/batch_storage_test.cpp"
+      - "android/app/src/main/cpp/runtime_init_transaction.h"
+      - "android/app/src/main/cpp/inference_recovery.h"
+      - "tests/native/inference_recovery_test.cpp"
+      - "tests/native/runtime_init_transaction_test.cpp"
+      - "android/app/src/main/cpp/generation_budget.h"
+      - "android/app/src/main/cpp/generation_loop.h"
+      - "android/app/src/main/cpp/generation_cancellation.h"
+      - "tests/native/generation_cancellation_test.cpp"
+      - "tests/native/generation_budget_test.cpp"
+      - "tests/native/generation_loop_test.cpp"
+      - ".github/workflows/native-utf8-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android/app/src/main/cpp/utf8_codec.h"
+      - "android/app/src/main/cpp/shadecode_cortex_jni.cpp"
+      - "tests/native/utf8_codec_test.cpp"
+      - "android/app/src/main/cpp/batch_storage.h"
+      - "tests/native/batch_storage_test.cpp"
+      - "android/app/src/main/cpp/runtime_init_transaction.h"
+      - "tests/native/runtime_init_transaction_test.cpp"
+      - "android/app/src/main/cpp/inference_recovery.h"
+      - "tests/native/inference_recovery_test.cpp"
+      - "android/app/src/main/cpp/generation_budget.h"
+      - "android/app/src/main/cpp/generation_loop.h"
+      - "android/app/src/main/cpp/generation_cancellation.h"
+      - "tests/native/generation_cancellation_test.cpp"
+      - "tests/native/generation_budget_test.cpp"
+      - "tests/native/generation_loop_test.cpp"
+      - ".github/workflows/native-utf8-tests.yml"
+permissions:
+  contents: read
+jobs:
+  unicode-codec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile standalone C++17 test bench
+        run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/utf8_codec_test.cpp -o utf8_codec_test
+      - name: Run Unicode edge-case tests
+        run: ./utf8_codec_test
+      - name: Compile batch allocation failure test bench
+        run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/batch_storage_test.cpp -o batch_storage_test
+      - name: Run partial allocation failure tests
+        run: ./batch_storage_test
+      - name: Compile runtime rollback and retry test bench
+        run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/runtime_init_transaction_test.cpp -o runtime_init_transaction_test
+      - name: Run runtime rollback and retry tests
+        run: ./runtime_init_transaction_test
+      - name: Compile inference recovery test bench
+        run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/inference_recovery_test.cpp -o inference_recovery_test
+      - name: Run inference failure and retry tests
+        run: ./inference_recovery_test
+      - name: Compile generation budget test bench
+        run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/generation_budget_test.cpp -o generation_budget_test
+      - name: Run generation budget edge cases
+        run: ./generation_budget_test
+      - name: Compile generation loop test bench
+        run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/generation_loop_test.cpp -o generation_loop_test
+      - name: Run generation stop, limit, and failure tests
+        run: ./generation_loop_test
+      - name: Compile request-scoped cancellation test bench
+        run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I android/app/src/main/cpp tests/native/generation_cancellation_test.cpp -o generation_cancellation_test
+      - name: Run request-scoped cancellation tests
+        run: ./generation_cancellation_test

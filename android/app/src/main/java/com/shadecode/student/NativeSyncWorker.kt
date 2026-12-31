@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -43,7 +44,16 @@ class NativeSyncWorker(
             }
             try {
                 executePendingOperation(item, session, api, store)
+                // The request may finish after a different learner signs in. Keep
+                // this account's durable operation queued rather than acknowledging
+                // it from a worker whose session is no longer active.
+                val afterDelivery = store.readSession()
+                if (!isNativeSyncForActiveAccount(afterDelivery?.userId, workerAccountId)) {
+                    return@withContext Result.success()
+                }
                 store.removePendingOperation(workerAccountId, item.id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 if (isAuthenticationFailure(error)) {
                     try {
@@ -53,18 +63,29 @@ class NativeSyncWorker(
                         }
                         session = api.refreshSession(beforeRefresh)
                         if (session.userId != workerAccountId) return@withContext Result.success()
-                        val beforeSave = store.readSession()
-                        if (!isNativeSyncForActiveAccount(beforeSave?.userId, workerAccountId)) {
+                        if (!store.saveSessionIfUnchanged(
+                                expectedUserId = beforeRefresh.userId,
+                                expectedRefreshToken = beforeRefresh.refreshToken,
+                                session = session,
+                            )
+                        ) {
+                            // A newer login or refresh won the race. Never overwrite it
+                            // with credentials produced from the stale session snapshot.
                             return@withContext Result.success()
                         }
-                        store.saveSession(session)
                         val beforeRetry = store.readSession()
                         if (!isNativeSyncForActiveAccount(beforeRetry?.userId, workerAccountId)) {
                             return@withContext Result.success()
                         }
                         executePendingOperation(item, session, api, store)
+                        val afterRetry = store.readSession()
+                        if (!isNativeSyncForActiveAccount(afterRetry?.userId, workerAccountId)) {
+                            return@withContext Result.success()
+                        }
                         store.removePendingOperation(workerAccountId, item.id)
                         continue
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (_: Exception) {
                         return@withContext Result.retry()
                     }
@@ -75,55 +96,73 @@ class NativeSyncWorker(
 
         // Room-backed offline events and lesson progress are delivered in queue order.
         for (item in database.sync().pendingForAccount(workerAccountId)) {
-            try {
-                val activeSession = store.readSession() ?: return@withContext Result.success()
-                if (!isNativeSyncForActiveAccount(activeSession.userId, workerAccountId)) {
-                    return@withContext Result.success()
-                }
-                session = activeSession
-                val payload = JSONObject(item.payload)
-                suspend fun deliver(currentSession: NativeSession) {
-                    when (item.operation) {
-                        "lesson_progress" -> api.updateLessonProgress(
-                            currentSession,
-                            payload.getString("lessonId"),
-                            payload.getDouble("progress").toFloat().coerceIn(0f, 1f),
-                        )
-                        "learner_memory_event" -> api.recordLearnerMemoryEvent(
-                            currentSession,
-                            payload.getString("eventType"),
-                            payload.getString("subject"),
-                            payload.getString("topic"),
-                            payload.getString("eventId"),
-                            payload.optJSONObject("metadata") ?: JSONObject(),
-                        )
-                        else -> throw IllegalArgumentException("Unsupported Room sync operation: ${item.operation}")
+            val deliveryResult = deliverNativeRoomSyncItem(
+                workerAccountId = workerAccountId,
+                item = item,
+                readActiveAccountId = { store.readSession()?.userId },
+                deliver = {
+                    val activeSession = store.readSession()
+                        ?: throw NativeSyncAccountChangedException()
+                    if (!isNativeSyncForActiveAccount(activeSession.userId, workerAccountId)) {
+                        throw NativeSyncAccountChangedException()
                     }
-                }
-                try {
-                    deliver(session)
-                } catch (error: Exception) {
-                    if (!isAuthenticationFailure(error)) throw error
-                    val beforeRefresh = store.readSession() ?: return@withContext Result.success()
-                    if (!isNativeSyncForActiveAccount(beforeRefresh.userId, workerAccountId)) {
-                        return@withContext Result.success()
+                    session = activeSession
+                    val payload = JSONObject(item.payload)
+                    suspend fun deliverWith(currentSession: NativeSession) {
+                        when (item.operation) {
+                            "lesson_progress" -> api.updateLessonProgress(
+                                currentSession,
+                                payload.getString("lessonId"),
+                                payload.getDouble("progress").toFloat().coerceIn(0f, 1f),
+                            )
+                            "learner_memory_event" -> api.recordLearnerMemoryEvent(
+                                currentSession,
+                                payload.getString("eventType"),
+                                payload.getString("subject"),
+                                payload.getString("topic"),
+                                payload.getString("eventId"),
+                                payload.optJSONObject("metadata") ?: JSONObject(),
+                            )
+                            else -> throw IllegalArgumentException("Unsupported Room sync operation: ${item.operation}")
+                        }
                     }
-                    session = api.refreshSession(beforeRefresh)
-                    if (session.userId != workerAccountId) return@withContext Result.success()
-                    val beforeSave = store.readSession()
-                    if (!isNativeSyncForActiveAccount(beforeSave?.userId, workerAccountId)) {
-                        return@withContext Result.success()
+                    try {
+                        deliverWith(session)
+                    } catch (error: Exception) {
+                        if (!isAuthenticationFailure(error)) throw error
+                        val beforeRefresh = store.readSession()
+                            ?: throw NativeSyncAccountChangedException()
+                        if (!isNativeSyncForActiveAccount(beforeRefresh.userId, workerAccountId)) {
+                            throw NativeSyncAccountChangedException()
+                        }
+                        val refreshed = api.refreshSession(beforeRefresh)
+                        if (refreshed.userId != workerAccountId) {
+                            throw NativeSyncAccountChangedException()
+                        }
+                        if (!store.saveSessionIfUnchanged(
+                                expectedUserId = beforeRefresh.userId,
+                                expectedRefreshToken = beforeRefresh.refreshToken,
+                                session = refreshed,
+                            )
+                        ) {
+                            // Another login/refresh changed the durable session while
+                            // this request was in flight. Stop without using stale tokens.
+                            throw NativeSyncAccountChangedException()
+                        }
+                        val beforeRetry = store.readSession()
+                        if (!isNativeSyncForActiveAccount(beforeRetry?.userId, workerAccountId)) {
+                            throw NativeSyncAccountChangedException()
+                        }
+                        session = refreshed
+                        deliverWith(session)
                     }
-                    store.saveSession(session)
-                    val beforeRetry = store.readSession()
-                    if (!isNativeSyncForActiveAccount(beforeRetry?.userId, workerAccountId)) {
-                        return@withContext Result.success()
-                    }
-                    deliver(session)
-                }
-                database.sync().delete(item)
-            } catch (_: Exception) {
-                return@withContext Result.retry()
+                },
+                remove = { database.sync().delete(item) },
+            )
+            when (deliveryResult) {
+                NativeRoomSyncDeliveryResult.DELIVERED -> Unit
+                NativeRoomSyncDeliveryResult.ACCOUNT_CHANGED -> return@withContext Result.success()
+                NativeRoomSyncDeliveryResult.RETRY -> return@withContext Result.retry()
             }
         }
         Result.success()

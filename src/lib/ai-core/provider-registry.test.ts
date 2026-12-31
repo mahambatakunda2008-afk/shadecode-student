@@ -12,6 +12,7 @@ const base = (): ProviderConfiguration => ({
   policy: {
     preferLocal: false,
     remoteOnly: false,
+    localOnly: false,
     allowPaidAI: false,
     hasMedia: false,
     shareChainBudget: false,
@@ -69,6 +70,19 @@ describe("portable provider registry and configuration contract", () => {
     expect(buildProviderPlanFromConfig(config).orderedProviders).toEqual(["gemini"]);
   });
 
+  it("makes local-only a strict provider boundary in the portable registry", () => {
+    const config = base();
+    config.providers = {
+      ollama: { enabled: true, endpointAvailable: true },
+      gemini: { enabled: true, credentialsAvailable: true },
+      groq: { enabled: true, credentialsAvailable: true },
+    };
+    config.policy.localOnly = true;
+    expect(buildProviderPlanFromConfig(config).orderedProviders).toEqual(["ollama"]);
+    config.providers.ollama = { enabled: true, endpointAvailable: false };
+    expect(buildProviderPlanFromConfig(config).orderedProviders).toEqual([]);
+  });
+
   it("shares budgets only with the configured eligible text providers", () => {
     const config = base();
     config.providers = {
@@ -89,7 +103,7 @@ describe("portable provider registry and configuration contract", () => {
     const valid = {
       providers: { gemini: { enabled: true, credentialsAvailable: true } },
       policy: {
-        preferLocal: false, remoteOnly: true, allowPaidAI: false,
+        preferLocal: false, remoteOnly: true, localOnly: false, allowPaidAI: false,
         hasMedia: false, shareChainBudget: true,
       },
     };

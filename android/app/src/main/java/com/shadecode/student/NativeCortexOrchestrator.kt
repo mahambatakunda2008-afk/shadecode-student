@@ -11,25 +11,48 @@ class NativeCortexOrchestrator(
     private val gguf: NativeLocalModelRuntime = LlamaCppRuntime(NativeRuntimeContext.require()),
     private val cloud: NativeCloudCortex = NativeCloudCortex(),
 ) {
-    suspend fun generateLesson(session: NativeSession, subjectId: String, subject: String, topic: String, level: String): NativeLessonEntity? {
-        // A recent account-scoped cloud-memory snapshot enriches offline teaching without requiring a connection.
+    suspend fun generateLesson(
+        session: NativeSession,
+        subjectId: String,
+        subject: String,
+        topic: String,
+        level: String,
+        executionMode: NativeExecutionMode = NativeExecutionMode.AUTO,
+    ): NativeLessonEntity? {
+        // Locally persisted, account-scoped learner context enriches offline teaching without a network request.
         val learnerMemory = withContext(Dispatchers.IO) {
             runCatching {
                 NativeStore(NativeRuntimeContext.require())
                     .readLearnerMemoryContext(session.userId, subject, topic)
             }.getOrDefault("")
         }
-        val model = NativeLocalModelCatalog.recommendedFor(availableRamMb())
-        if (model != null && gguf.isReady(model.id)) {
-            gguf.generate(model.id, buildLessonPrompt(subject, topic, level, learnerMemory), 420)
-                ?.let { parseLocalLesson(it, subjectId, topic) }
-                ?.let { return it }
-        }
-        local.generateLesson(subject, topic, level, learnerMemory)?.let { return it.copy(subjectId = subjectId) }
-        return withContext(Dispatchers.IO) { cloud.generateLesson(session, subjectId, subject, topic, level) }
+
+        return executeNativeWithPolicy(
+            executionMode,
+            local = {
+                val model = NativeLocalModelCatalog.recommendedFor(availableRamMb())
+                if (model != null && gguf.isReady(model.id)) {
+                    gguf.generate(model.id, buildLessonPrompt(subject, topic, level, learnerMemory), 420)
+                        ?.let { parseLocalLesson(it, subjectId, topic) }
+                        ?.let { return@executeNativeWithPolicy it }
+                }
+                local.generateLesson(subject, topic, level, learnerMemory)
+                    ?.let { it.copy(subjectId = subjectId) }
+            },
+            cloud = {
+                withContext(Dispatchers.IO) {
+                    cloud.generateLesson(session, subjectId, subject, topic, level)
+                }
+            },
+        )
     }
 
-    suspend fun warmLocalModel(): Boolean {
+    suspend fun warmLocalModel(
+        executionMode: NativeExecutionMode = NativeExecutionMode.AUTO,
+    ): Boolean {
+        // Warming a model is still local execution. Respect cloud-only before
+        // probing model readiness or invoking either local runtime.
+        if (!NativeExecutionPolicy.mayWarmLocalModel(executionMode)) return false
         val model = NativeLocalModelCatalog.recommendedFor(availableRamMb())
         if (model != null && gguf.isReady(model.id)) return true
         return local.warmup()
@@ -50,7 +73,8 @@ Use 8-12 useful blocks. Teach understanding, not a generic summary. Include prec
 """.trimIndent()
 
     private fun parseLocalLesson(raw: String, subjectId: String, topic: String): NativeLessonEntity? {
-        val start = raw.indexOf('{'); val end = raw.lastIndexOf('}')
+        val start = raw.indexOf('{')
+        val end = raw.lastIndexOf('}')
         if (start < 0 || end <= start) return null
         val json = runCatching { org.json.JSONObject(raw.substring(start, end + 1)) }.getOrNull() ?: return null
         val blocks = json.optJSONArray("blocks") ?: return null
@@ -68,7 +92,16 @@ Use 8-12 useful blocks. Teach understanding, not a generic summary. Include prec
             })
         }
         if (normalized.length() < 8) return null
-        return NativeLessonEntity("local:gguf:${java.util.UUID.randomUUID()}", subjectId, topic.take(500), json.optString("title").ifBlank { topic }.take(255), json.optString("description").take(1000), json.optString("difficulty").ifBlank { "intermediate" }.take(40), normalized.toString(), 0f)
+        return NativeLessonEntity(
+            "local:gguf:${java.util.UUID.randomUUID()}",
+            subjectId,
+            topic.take(500),
+            json.optString("title").ifBlank { topic }.take(255),
+            json.optString("description").take(1000),
+            json.optString("difficulty").ifBlank { "intermediate" }.take(40),
+            normalized.toString(),
+            0f,
+        )
     }
 
     /**

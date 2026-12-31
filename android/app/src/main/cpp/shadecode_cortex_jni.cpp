@@ -4,10 +4,21 @@
 #include <vector>
 #include <utility>
 #include <cstdlib>
+#include <limits>
+#include <new>
+#include <exception>
+#include <cstdint>
 #include <unistd.h>
 
 #include "llama.h"
 #include "common.h"
+#include "utf8_codec.h"
+#include "batch_storage.h"
+#include "runtime_init_transaction.h"
+#include "inference_recovery.h"
+#include "generation_budget.h"
+#include "generation_loop.h"
+#include "generation_cancellation.h"
 
 namespace {
 constexpr int kContext = 2048;
@@ -18,6 +29,13 @@ llama_model * g_model = nullptr;
 llama_context * g_context = nullptr;
 llama_batch g_batch{};
 llama_sampler * g_sampler = nullptr;
+shadecode::native::GenerationCancellation g_generation_cancellation;
+
+// Called by llama.cpp's CPU graph executor. It reads atomic request state only
+// and never touches JNI or mutable llama state, so it is safe from worker threads.
+bool generation_cancelled(void *) {
+    return g_generation_cancellation.is_cancelled();
+}
 
 bool batch_has_storage() {
     return g_batch.token || g_batch.embd || g_batch.pos || g_batch.n_seq_id ||
@@ -44,30 +62,12 @@ void cleanup() {
 }
 
 bool init_batch(int32_t token_capacity, int32_t sequence_capacity) {
-    // llama_batch_init() allocates several buffers without checking each
-    // allocation. Under memory pressure it can dereference a null seq_id
-    // array before returning. Allocate the same public batch layout safely.
-    g_batch = {};
-    g_batch.token = static_cast<llama_token *>(std::calloc(token_capacity, sizeof(llama_token)));
-    g_batch.pos = static_cast<llama_pos *>(std::calloc(token_capacity, sizeof(llama_pos)));
-    g_batch.n_seq_id = static_cast<int32_t *>(std::calloc(token_capacity, sizeof(int32_t)));
-    g_batch.seq_id = static_cast<llama_seq_id **>(
-        std::calloc(static_cast<size_t>(token_capacity) + 1, sizeof(llama_seq_id *)));
-    g_batch.logits = static_cast<int8_t *>(std::calloc(token_capacity, sizeof(int8_t)));
-
-    if (!g_batch.token || !g_batch.pos || !g_batch.n_seq_id ||
-        !g_batch.seq_id || !g_batch.logits) {
-        return false;
-    }
-
-    // calloc leaves a null sentinel at seq_id[token_capacity]. Allocate
-    // entries in order so llama_batch_free() can safely release a partial batch.
-    for (int32_t i = 0; i < token_capacity; ++i) {
-        g_batch.seq_id[i] = static_cast<llama_seq_id *>(
-            std::calloc(sequence_capacity, sizeof(llama_seq_id)));
-        if (!g_batch.seq_id[i]) return false;
-    }
-    return true;
+    // llama_batch_init() does not check each allocation. Use the shared,
+    // failure-injectable allocator and preserve llama_batch_free's null-sentinel contract.
+    return shadecode::native::allocate_batch_storage(
+        g_batch, token_capacity, sequence_capacity,
+        [](size_t count, size_t size) { return std::calloc(count, size); },
+        [](llama_batch & partial) { llama_batch_free(partial); });
 }
 
 bool runtime_ready() {
@@ -78,12 +78,27 @@ bool runtime_ready() {
 
 bool jstring_to_string(JNIEnv * env, jstring value, std::string & result) {
     if (!value) return false;
-    const char * raw = env->GetStringUTFChars(value, nullptr);
-    if (!raw) return false; // JNI has raised (normally OutOfMemoryError); do not release null.
-    result.assign(raw);
-    env->ReleaseStringUTFChars(value, raw);
-    return true;
+    const jsize length = env->GetStringLength(value);
+    const jchar * chars = env->GetStringChars(value, nullptr);
+    if (!chars) return false;
+    try {
+        std::vector<shadecode::unicode::Utf16Unit> units;
+        units.reserve(static_cast<size_t>(length));
+        for (jsize i = 0; i < length; ++i) units.push_back(static_cast<uint16_t>(chars[i]));
+        std::string utf8;
+        shadecode::unicode::utf16_to_utf8(units, utf8);
+        env->ReleaseStringChars(value, chars);
+        result.swap(utf8);
+        return true;
+    } catch (const std::bad_alloc &) {
+        env->ReleaseStringChars(value, chars);
+        jclass errorClass = env->FindClass("java/lang/OutOfMemoryError");
+        if (errorClass) env->ThrowNew(errorClass, "Unable to convert prompt to UTF-8");
+        return false;
+    }
 }
+
+void reset_generation_state();
 
 bool decode(const std::vector<llama_token> & tokens) {
     if (!g_context || !runtime_ready()) return false;
@@ -93,9 +108,48 @@ bool decode(const std::vector<llama_token> & tokens) {
         for (size_t i = 0; i < count; ++i) {
             common_batch_add(g_batch, tokens[offset + i], static_cast<llama_pos>(offset + i), {0}, i + 1 == count);
         }
-        if (llama_decode(g_context, g_batch) != 0) return false;
+        if (!shadecode::native::run_with_recovery(
+                [] { return llama_decode(g_context, g_batch) == 0; },
+                [] { reset_generation_state(); })) return false;
     }
     return true;
+}
+
+void reset_generation_state() {
+    // A failed decode may leave partially populated sequence metadata. Clear it
+    // before the next request and reset sampler history so a retry starts clean.
+    if (g_context) llama_memory_clear(llama_get_memory(g_context), false);
+    if (g_sampler) llama_sampler_reset(g_sampler);
+}
+
+jstring new_java_string_from_utf8(JNIEnv * env, const std::string & utf8) {
+    try {
+        std::vector<shadecode::unicode::Utf16Unit> units;
+        shadecode::unicode::utf8_to_utf16(utf8, units);
+        if (units.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
+            jclass errorClass = env->FindClass("java/lang/OutOfMemoryError");
+            if (errorClass) env->ThrowNew(errorClass, "Generated text exceeds Java string limits");
+            return nullptr;
+        }
+        // Copy into actual jchar objects instead of reinterpreting uint16_t
+        // storage, avoiding assumptions about typedef aliasing.
+        std::vector<jchar> chars;
+        chars.reserve(units.size());
+        for (const auto unit : units) chars.push_back(static_cast<jchar>(unit));
+        return env->NewString(chars.empty() ? nullptr : chars.data(), static_cast<jsize>(chars.size()));
+    } catch (const std::bad_alloc &) {
+        jclass errorClass = env->FindClass("java/lang/OutOfMemoryError");
+        if (errorClass) env->ThrowNew(errorClass, "Unable to allocate generated text");
+        return nullptr;
+    }
+}
+
+
+void throw_java_runtime_exception(JNIEnv * env, const char * message) {
+    // Never overwrite an exception already raised by JNI (for example OOM).
+    if (env->ExceptionCheck()) return;
+    jclass errorClass = env->FindClass("java/lang/RuntimeException");
+    if (errorClass) env->ThrowNew(errorClass, message);
 }
 
 llama_sampler * create_sampler() {
@@ -130,105 +184,176 @@ llama_sampler * create_sampler() {
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_shadecode_student_LlamaCppRuntime_nativeLoad(JNIEnv * env, jobject, jstring path) {
-    cleanup();
-    llama_backend_init();
-
-    std::string modelPath;
-    if (!jstring_to_string(env, path, modelPath) || modelPath.empty()) {
-        llama_backend_free();
-        return JNI_FALSE;
-    }
-
-    llama_model_params modelParams = llama_model_default_params();
-    g_model = llama_model_load_from_file(modelPath.c_str(), modelParams);
-    if (!g_model) {
-        llama_backend_free();
-        return JNI_FALSE;
-    }
-
-    llama_context_params contextParams = llama_context_default_params();
-    contextParams.n_ctx = std::min(kContext, llama_model_n_ctx_train(g_model));
-    contextParams.n_batch = kBatch;
-    contextParams.n_ubatch = kBatch;
-    const int cores = static_cast<int>(sysconf(_SC_NPROCESSORS_ONLN));
-    contextParams.n_threads = std::max(2, std::min(kMaxThreads, cores - 1));
-    contextParams.n_threads_batch = contextParams.n_threads;
-
-    g_context = llama_init_from_model(g_model, contextParams);
-    if (!g_context) {
+    try {
         cleanup();
-        llama_backend_free();
-        return JNI_FALSE;
-    }
+        llama_backend_init();
+        auto transaction = shadecode::native::make_initialization_transaction([] {
+            cleanup();
+            llama_backend_free();
+        });
 
-    if (!init_batch(kBatch, 1)) {
-        cleanup();
-        llama_backend_free();
-        return JNI_FALSE;
-    }
+        std::string modelPath;
+        if (!jstring_to_string(env, path, modelPath) || modelPath.empty()) {
+            return JNI_FALSE;
+        }
 
-    g_sampler = create_sampler();
-    if (!g_sampler) {
-        cleanup();
-        llama_backend_free();
+        llama_model_params modelParams = llama_model_default_params();
+        g_model = llama_model_load_from_file(modelPath.c_str(), modelParams);
+        if (!g_model) {
+            return JNI_FALSE;
+        }
+
+        llama_context_params contextParams = llama_context_default_params();
+        contextParams.n_ctx = std::min(kContext, llama_model_n_ctx_train(g_model));
+        contextParams.n_batch = kBatch;
+        contextParams.n_ubatch = kBatch;
+        const int cores = static_cast<int>(sysconf(_SC_NPROCESSORS_ONLN));
+        contextParams.n_threads = std::max(2, std::min(kMaxThreads, cores - 1));
+        contextParams.n_threads_batch = contextParams.n_threads;
+        contextParams.abort_callback = generation_cancelled;
+        contextParams.abort_callback_data = nullptr;
+
+        g_context = llama_init_from_model(g_model, contextParams);
+        if (!g_context) {
+            return JNI_FALSE;
+        }
+
+        if (!init_batch(kBatch, 1)) {
+            return JNI_FALSE;
+        }
+
+        g_sampler = create_sampler();
+        if (!g_sampler) {
+            return JNI_FALSE;
+        }
+        if (!runtime_ready()) return JNI_FALSE;
+
+        transaction.commit();
+        return JNI_TRUE;
+    } catch (const std::bad_alloc &) {
+        throw_java_runtime_exception(env, "Not enough memory to initialise the local AI runtime");
+        return JNI_FALSE;
+    } catch (const std::exception &) {
+        throw_java_runtime_exception(env, "The local AI runtime failed during initialisation");
+        return JNI_FALSE;
+    } catch (...) {
+        throw_java_runtime_exception(env, "Unexpected native error during AI runtime initialisation");
         return JNI_FALSE;
     }
-    return runtime_ready() ? JNI_TRUE : JNI_FALSE;
 }
-
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_shadecode_student_LlamaCppRuntime_nativeIsLoaded(JNIEnv *, jobject) {
     return runtime_ready() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject, jstring prompt, jint maxTokens) {
-    if (!runtime_ready()) return nullptr;
+Java_com_shadecode_student_LlamaCppRuntime_nativeGenerate(JNIEnv * env, jobject, jstring prompt, jint maxTokens, jlong generationId) {
+    try {
+        const uint64_t requestId = static_cast<uint64_t>(generationId);
+        if (!g_generation_cancellation.is_active(requestId) ||
+            generation_cancelled(nullptr)) return nullptr;
+        if (!runtime_ready()) return nullptr;
 
-    std::string text;
-    if (!jstring_to_string(env, prompt, text)) return nullptr;
-    auto tokens = common_tokenize(g_context, text, true, true);
-    if (tokens.empty()) return nullptr;
+        std::string text;
+        if (!jstring_to_string(env, prompt, text)) return nullptr;
+        auto tokens = common_tokenize(g_context, text, true, true);
+        if (generation_cancelled(nullptr) || tokens.empty()) {
+            reset_generation_state();
+            return nullptr;
+        }
 
-    // Reserve context space for the requested answer. Keep the beginning
-    // (tutoring instructions) and end (the student's latest question/working)
-    // when an unusually long prompt must be shortened.
-    const int limit = std::max(16, std::min(static_cast<int>(maxTokens), 512));
-    const size_t promptBudget = static_cast<size_t>(std::max(128, kContext - limit - 16));
-    if (tokens.size() > promptBudget) {
-        const size_t headCount = std::min(static_cast<size_t>(384), promptBudget / 3);
-        const size_t tailCount = promptBudget - headCount;
-        std::vector<llama_token> bounded;
-        bounded.reserve(promptBudget);
-        bounded.insert(bounded.end(), tokens.begin(), tokens.begin() + headCount);
-        bounded.insert(bounded.end(), tokens.end() - tailCount, tokens.end());
-        tokens = std::move(bounded);
+        // Budget against llama.cpp's actual context. Keep at least one prompt
+        // token and one spare position, even for unusually small model contexts.
+        const auto budget = shadecode::native::make_generation_budget(
+            static_cast<size_t>(llama_n_ctx(g_context)), static_cast<int>(maxTokens));
+        if (!budget.valid) return nullptr;
+        const size_t limit = budget.generation_tokens;
+        const size_t promptBudget = budget.prompt_tokens;
+        if (tokens.size() > promptBudget) {
+            const size_t headCount = std::min(static_cast<size_t>(384), promptBudget / 3);
+            const size_t tailCount = promptBudget - headCount;
+            std::vector<llama_token> bounded;
+            bounded.reserve(promptBudget);
+            bounded.insert(bounded.end(), tokens.begin(), tokens.begin() + headCount);
+            bounded.insert(bounded.end(), tokens.end() - tailCount, tokens.end());
+            tokens = std::move(bounded);
+        }
+
+        reset_generation_state();
+        if (!decode(tokens) || generation_cancelled(nullptr)) {
+            reset_generation_state();
+            return nullptr;
+        }
+
+        std::string output;
+        llama_pos position = static_cast<llama_pos>(tokens.size());
+        auto * vocab = llama_model_get_vocab(g_model);
+
+        const auto generation = shadecode::native::run_generation_loop<llama_token>(
+            limit,
+            [] { return llama_sampler_sample(g_sampler, g_context, -1); },
+            [](llama_token token) { llama_sampler_accept(g_sampler, token); },
+            [vocab](llama_token token) { return llama_vocab_is_eog(vocab, token); },
+            [&position](llama_token token) {
+                common_batch_clear(g_batch);
+                common_batch_add(g_batch, token, position++, {0}, true);
+                return shadecode::native::run_with_recovery(
+                    [] { return llama_decode(g_context, g_batch) == 0; },
+                    [] { reset_generation_state(); });
+            },
+            [] { return generation_cancelled(nullptr); });
+
+        if (generation.cancelled || generation_cancelled(nullptr)) {
+            reset_generation_state();
+            return nullptr;
+        }
+
+        // The loop discards all collected tokens on a decode failure. Only
+        // materialise text after a fully successful generation request.
+        if (!generation.success) return nullptr;
+        for (const llama_token token : generation.tokens) {
+            output += common_token_to_piece(g_context, token);
+        }
+
+        return new_java_string_from_utf8(env, output);
+    } catch (const std::bad_alloc &) {
+        throw_java_runtime_exception(env, "Not enough memory to generate a response");
+        return nullptr;
+    } catch (const std::exception &) {
+        throw_java_runtime_exception(env, "The local AI runtime failed while generating a response");
+        return nullptr;
+    } catch (...) {
+        throw_java_runtime_exception(env, "Unexpected native error while generating a response");
+        return nullptr;
     }
+}
 
-    llama_memory_clear(llama_get_memory(g_context), false);
-    llama_sampler_reset(g_sampler);
-    if (!decode(tokens)) return nullptr;
-
-    std::string output;
-    llama_pos position = static_cast<llama_pos>(tokens.size());
-    auto * vocab = llama_model_get_vocab(g_model);
-
-    for (int i = 0; i < limit; ++i) {
-        const llama_token next = llama_sampler_sample(g_sampler, g_context, -1);
-        llama_sampler_accept(g_sampler, next);
-        if (llama_vocab_is_eog(vocab, next)) break;
-
-        output += common_token_to_piece(g_context, next);
-        common_batch_clear(g_batch);
-        common_batch_add(g_batch, next, position++, {0}, true);
-        if (llama_decode(g_context, g_batch) != 0) break;
-    }
-
-    return env->NewStringUTF(output.c_str());
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_shadecode_student_LlamaCppRuntime_nativeBeginGeneration(JNIEnv *, jobject, jlong generationId) {
+    const uint64_t requestId = static_cast<uint64_t>(generationId);
+    return g_generation_cancellation.begin(requestId) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_shadecode_student_LlamaCppRuntime_nativeUnload(JNIEnv *, jobject) {
-    cleanup();
-    llama_backend_free();
+Java_com_shadecode_student_LlamaCppRuntime_nativeCancelGeneration(JNIEnv *, jobject, jlong generationId) {
+    const uint64_t requestId = static_cast<uint64_t>(generationId);
+    g_generation_cancellation.cancel(requestId);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_shadecode_student_LlamaCppRuntime_nativeEndGeneration(JNIEnv *, jobject, jlong generationId) {
+    const uint64_t requestId = static_cast<uint64_t>(generationId);
+    g_generation_cancellation.end(requestId);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_shadecode_student_LlamaCppRuntime_nativeUnload(JNIEnv * env, jobject) {
+    try {
+        cleanup();
+        llama_backend_free();
+    } catch (const std::exception &) {
+        throw_java_runtime_exception(env, "The local AI runtime failed while unloading");
+    } catch (...) {
+        throw_java_runtime_exception(env, "Unexpected native error while unloading the AI runtime");
+    }
 }

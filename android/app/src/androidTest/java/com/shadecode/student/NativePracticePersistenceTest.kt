@@ -536,11 +536,29 @@ class NativePracticePersistenceTest {
             progress = 0.75f,
             completed = false,
         )
+        val progressOperationId = "lesson-progress-" + UUID.randomUUID()
+        val progressPayload = JSONObject()
+            .put("lessonId", lesson.id)
+            .put("progress", 0.75)
+            .toString()
+        val queuedProgressA = NativePendingSyncEntity(
+            operation = "lesson_progress",
+            accountId = accountA,
+            operationId = progressOperationId,
+            payload = progressPayload,
+        )
+        val queuedProgressB = queuedProgressA.copy(accountId = accountB)
 
         try {
             val firstOpen = Room.databaseBuilder(context, NativeDatabase::class.java, databaseName).build()
             firstOpen.lessons().replaceAll(listOf(lesson))
             firstOpen.progress().save(progress)
+            // Progress uploads must survive process/database recreation just like the local progress.
+            firstOpen.sync().enqueueIfAbsent(queuedProgressA)
+            firstOpen.sync().enqueueIfAbsent(queuedProgressA)
+            firstOpen.sync().enqueueIfAbsent(queuedProgressB)
+            assertEquals(1, firstOpen.sync().pendingForAccount(accountA).size)
+            assertEquals(1, firstOpen.sync().pendingForAccount(accountB).size)
             firstOpen.close()
 
             // Reopening this local database does not require a network connection.
@@ -553,6 +571,18 @@ class NativePracticePersistenceTest {
 
                 assertEquals(progress, offlineRestart.progress().get(accountA, lesson.id))
                 assertEquals(null, offlineRestart.progress().get(accountB, lesson.id))
+                val restoredQueueA = offlineRestart.sync().pendingForAccount(accountA)
+                val restoredQueueB = offlineRestart.sync().pendingForAccount(accountB)
+                assertEquals(1, restoredQueueA.size)
+                assertEquals(1, restoredQueueB.size)
+                assertEquals("lesson_progress", restoredQueueA.single().operation)
+                assertEquals(progressOperationId, restoredQueueA.single().operationId)
+                assertEquals(accountA, restoredQueueA.single().accountId)
+                assertEquals(accountB, restoredQueueB.single().accountId)
+                assertEquals(progressPayload, restoredQueueA.single().payload)
+                assertEquals(progressPayload, restoredQueueB.single().payload)
+                assertTrue(restoredQueueA.none { it.accountId != accountA })
+                assertTrue(restoredQueueB.none { it.accountId != accountB })
             } finally {
                 offlineRestart.close()
             }

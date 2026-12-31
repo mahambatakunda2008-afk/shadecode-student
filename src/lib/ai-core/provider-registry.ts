@@ -103,6 +103,7 @@ export interface ProviderConfiguration {
   policy: {
     preferLocal: boolean;
     remoteOnly: boolean;
+    localOnly: boolean;
     allowPaidAI: boolean;
     hasMedia: boolean;
     shareChainBudget: boolean;
@@ -156,7 +157,7 @@ export function parseProviderConfiguration(value: unknown): ProviderConfiguratio
     };
   }
   const policy = value.policy;
-  const policyKeys = ["preferLocal", "remoteOnly", "allowPaidAI", "hasMedia", "shareChainBudget"] as const;
+  const policyKeys = ["preferLocal", "remoteOnly", "localOnly", "allowPaidAI", "hasMedia", "shareChainBudget"] as const;
   for (const key of policyKeys) {
     if (typeof policy[key] !== "boolean") throw new TypeError(`Invalid provider policy flag: ${key}`);
   }
@@ -165,6 +166,7 @@ export function parseProviderConfiguration(value: unknown): ProviderConfiguratio
     policy: {
       preferLocal: policy.preferLocal as boolean,
       remoteOnly: policy.remoteOnly as boolean,
+      localOnly: policy.localOnly as boolean,
       allowPaidAI: policy.allowPaidAI as boolean,
       hasMedia: policy.hasMedia as boolean,
       shareChainBudget: policy.shareChainBudget as boolean,
@@ -185,6 +187,7 @@ export function buildProviderPlanFromConfig(config: ProviderConfiguration): Prov
     hasOllama: configured("ollama"),
     preferLocal: config.policy.preferLocal,
     remoteOnly: config.policy.remoteOnly,
+    localOnly: config.policy.localOnly,
     hasGemini: configured("gemini"),
     hasGroq: configured("groq"),
     hasOpenRouter: configured("openrouter"),

@@ -65,3 +65,30 @@ class NativeCortexRouter {
         return if (capabilities.networkAvailable) CortexRoute.CLOUD else CortexRoute.CACHE
     }
 }
+
+/** Explicit execution boundary shared by native Cortex entry points. */
+enum class NativeExecutionMode {
+    AUTO,
+    LOCAL_ONLY,
+    CLOUD_ONLY,
+}
+
+/**
+ * Decide which execution lanes are permitted. This is deliberately independent
+ * of connectivity and model readiness: those are checked by the caller.
+ */
+data class NativeExecutionPermission(
+    val mayUseLocal: Boolean,
+    val mayUseCloud: Boolean,
+)
+
+object NativeExecutionPolicy {
+    /** Model preparation consumes local resources and is forbidden in cloud-only mode. */
+    fun mayWarmLocalModel(mode: NativeExecutionMode): Boolean = permissions(mode).mayUseLocal
+
+    fun permissions(mode: NativeExecutionMode): NativeExecutionPermission = when (mode) {
+        NativeExecutionMode.AUTO -> NativeExecutionPermission(mayUseLocal = true, mayUseCloud = true)
+        NativeExecutionMode.LOCAL_ONLY -> NativeExecutionPermission(mayUseLocal = true, mayUseCloud = false)
+        NativeExecutionMode.CLOUD_ONLY -> NativeExecutionPermission(mayUseLocal = false, mayUseCloud = true)
+    }
+}

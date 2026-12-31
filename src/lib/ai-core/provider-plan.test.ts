@@ -85,6 +85,42 @@ describe("buildProviderPlan", () => {
     }).shareableProviders).toEqual([]);
   });
 
+  it("strictly excludes every remote provider in local-only mode", () => {
+    expect(buildProviderPlan({
+      ...empty,
+      localOnly: true,
+      hasOllama: true,
+      preferLocal: false,
+      hasGemini: true,
+      hasGroq: true,
+      hasOpenRouter: true,
+      hasCloudflare: true,
+      hasOpenAI: true,
+      allowPaidAI: true,
+      hasCaimex: true,
+    }).orderedProviders).toEqual(["ollama"]);
+  });
+
+  it("returns no provider rather than escaping to cloud when local-only runtime is unavailable", () => {
+    expect(buildProviderPlan({
+      ...empty,
+      localOnly: true,
+      hasGemini: true,
+      hasGroq: true,
+      hasOpenRouter: true,
+    }).orderedProviders).toEqual([]);
+  });
+
+  it("does not route media to text-only local inference in local-only mode", () => {
+    expect(buildProviderPlan({
+      ...empty,
+      localOnly: true,
+      hasOllama: true,
+      hasMedia: true,
+      hasGemini: true,
+    }).orderedProviders).toEqual([]);
+  });
+
   it("keeps the Gemini/Groq hedge explicit", () => {
     expect(buildProviderPlan(empty).hedgedProviders).toEqual(["gemini", "groq"]);
   });

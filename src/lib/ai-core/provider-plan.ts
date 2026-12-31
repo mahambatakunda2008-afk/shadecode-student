@@ -11,6 +11,8 @@ export interface ProviderPlanInput {
   hasOllama: boolean;
   preferLocal: boolean;
   remoteOnly: boolean;
+  /** Strict mode: only a configured local runtime may execute; no hosted fallback. */
+  localOnly?: boolean;
   hasGemini: boolean;
   hasGroq: boolean;
   hasOpenRouter: boolean;
@@ -30,6 +32,16 @@ export interface ProviderPlan {
 
 /** Preserve the existing execution order and media/local restrictions. */
 export function buildProviderPlan(input: ProviderPlanInput): ProviderPlan {
+  // Strict local-only is an execution boundary, not a preference. It never
+  // includes a remote provider, even when local inference is unavailable.
+  if (input.localOnly) {
+    return {
+      orderedProviders: input.hasOllama && !input.hasMedia ? ["ollama"] : [],
+      shareableProviders: [],
+      hedgedProviders: ["gemini", "groq"],
+    };
+  }
+
   const textOnly = !input.hasMedia;
   const orderedProviders: ProviderId[] = [];
 
