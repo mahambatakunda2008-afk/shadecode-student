@@ -736,9 +736,10 @@ internal fun NativeTimetableScreen(
 }
 
 @Composable
-internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, database: NativeDatabase, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit, onOpenLearn: () -> Unit) {
+internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, database: NativeDatabase, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit, onOpenLearn: () -> Unit, onResumeLesson: (NativeLessonEntity) -> Unit) {
     var tasks by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
     var subjectProgress by remember(session.userId) { mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()) }
+    var recentLesson by remember(session.userId) { mutableStateOf<NativeLessonEntity?>(null) }
     var taskTitle by remember { mutableStateOf("") }
     var taskDescription by remember { mutableStateOf("") }
     var selectedTaskSubjectId by remember { mutableStateOf<String?>(null) }
@@ -752,6 +753,11 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         if (selectedTaskSubjectId == null || subjects.none { it.id == selectedTaskSubjectId }) selectedTaskSubjectId = subjects.firstOrNull()?.id
         subjectProgress = withContext(Dispatchers.IO) {
             val records = database.progress().allForAccount(session.userId)
+            val cachedLessons = database.lessons().all().associateBy { it.id }
+            recentLesson = records.asSequence()
+                .filter { !it.completed && it.progress > 0f }
+                .mapNotNull { cachedLessons[it.lessonId] }
+                .firstOrNull()
             subjects.associate { subject ->
                 val total = database.lessons().forSubject(subject.id).size
                 val completed = records.count {
@@ -814,6 +820,19 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Button(onClick = onOpenLearn, modifier = Modifier.fillMaxWidth()) { Text("Continue learning") }
+                    }
+                }
+            }
+        }
+        recentLesson?.let { lesson ->
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Pick up where you left off", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(lesson.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text(subjects.firstOrNull { it.id == lesson.subjectId }?.name ?: "Saved lesson", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LinearProgressIndicator(progress = { lesson.progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                        Button(onClick = { onResumeLesson(lesson) }, modifier = Modifier.fillMaxWidth()) { Text("Resume lesson") }
                     }
                 }
             }
