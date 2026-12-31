@@ -37,15 +37,20 @@ internal class WindowsSherpaCliNarrationEngine(
     private var approvedReleases: Map<String, DesktopNarrationVoicePackRelease> = emptyMap()
     private val runtimeAvailable = isWindows && runtimeVerifier(runtimeRoot)
 
-    @Volatile
-    private var installedVoicePacks: Map<String, ResolvedVoicePack> = emptyMap()
+    private data class VoiceInventory(
+        val installedVoicePacks: Map<String, ResolvedVoicePack>,
+        val capabilities: DesktopNarrationCapabilities,
+    )
 
     @Volatile
-    private var capabilitiesSnapshot = DesktopNarrationCapabilities(
-        runtimeId = RUNTIME_ID,
-        offline = runtimeAvailable,
-        supportedLanguageTags = emptySet(),
-        installedVoicePackIds = emptySet(),
+    private var inventory = VoiceInventory(
+        installedVoicePacks = emptyMap(),
+        capabilities = DesktopNarrationCapabilities(
+            runtimeId = RUNTIME_ID,
+            offline = runtimeAvailable,
+            supportedLanguageTags = emptySet(),
+            installedVoicePackIds = emptySet(),
+        ),
     )
 
     init {
@@ -99,33 +104,38 @@ internal class WindowsSherpaCliNarrationEngine(
         }
         declaredVoicePacks = profiles
         approvedReleases = refreshed.mapValues { it.value.first }
-        installedVoicePacks = refreshed.mapValues { it.value.second }
-        capabilitiesSnapshot = DesktopNarrationCapabilities(
+        val capabilities = DesktopNarrationCapabilities(
             runtimeId = RUNTIME_ID,
             offline = runtimeAvailable,
             supportedLanguageTags = supportedLanguages,
             installedVoicePackIds = installedIds,
             defaultVoicePackIdsByLanguage = installedDefaults,
         )
-        return capabilitiesSnapshot
+        inventory = VoiceInventory(
+            installedVoicePacks = refreshed.mapValues { it.value.second },
+            capabilities = capabilities,
+        )
+        return capabilities
     }
 
-    override fun capabilities(): DesktopNarrationCapabilities = capabilitiesSnapshot
+    override fun capabilities(): DesktopNarrationCapabilities = inventory.capabilities
 
     override suspend fun synthesize(
         request: DesktopNarrationRequest,
     ): Flow<DesktopNarrationPcmChunk> {
-        require(capabilitiesSnapshot.offline) {
+        val currentInventory = inventory
+        val capabilities = currentInventory.capabilities
+        require(capabilities.offline) {
             "The Windows offline narration runtime is not installed."
         }
-        require(capabilitiesSnapshot.supports(request)) {
+        require(capabilities.supports(request)) {
             "No installed offline voice pack supports the requested language and voice."
         }
 
         val voicePackId = request.voicePackId
-            ?: capabilitiesSnapshot.defaultVoicePackIdsByLanguage[request.languageTag]
+            ?: capabilities.defaultVoicePackIdsByLanguage[request.languageTag]
             ?: error("No explicit default voice pack is installed for this language.")
-        val voicePack = installedVoicePacks[voicePackId]
+        val voicePack = currentInventory.installedVoicePacks[voicePackId]
             ?: error("The requested offline voice pack is not installed.")
         require(voicePack.metadata.languageTag == request.languageTag) {
             "The requested voice pack does not match the narration language."
