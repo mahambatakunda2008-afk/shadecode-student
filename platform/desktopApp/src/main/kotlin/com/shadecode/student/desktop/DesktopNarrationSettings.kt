@@ -138,11 +138,11 @@ private fun VoicePackLicenceReview(
         Text("Redistribution: ${if (release.redistributionAllowed) "permitted in catalogue metadata" else "not permitted"}. Commercial use: ${if (release.commercialUseAllowed) "permitted in catalogue metadata" else "not permitted"}.", style = MaterialTheme.typography.bodySmall)
         Text("Required attribution: ${release.attributionText.orEmpty()}", style = MaterialTheme.typography.bodySmall)
         Row {
-            Checkbox(checked = modelAccepted, onCheckedChange = { modelAccepted = it })
+            Checkbox(checked = modelAccepted, onCheckedChange = { modelAccepted = it }, enabled = !acknowledged)
             Text("I have read the model licence and understand its stated terms.", modifier = Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
         }
         Row {
-            Checkbox(checked = datasetAccepted, onCheckedChange = { datasetAccepted = it })
+            Checkbox(checked = datasetAccepted, onCheckedChange = { datasetAccepted = it }, enabled = !acknowledged)
             Text("I have read the dataset licence and provenance information.", modifier = Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
         }
         OutlinedButton(
