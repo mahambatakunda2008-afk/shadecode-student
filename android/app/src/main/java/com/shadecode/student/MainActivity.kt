@@ -746,6 +746,12 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     var streakSummary by remember(session.userId) { mutableStateOf<NativeStreakSummary?>(null) }
     var streakLoading by remember(session.userId) { mutableStateOf(true) }
     var streakUnavailable by remember(session.userId) { mutableStateOf(false) }
+    var weeklyGoal by remember(session.userId) { mutableStateOf<NativeWeeklyGoalSummary?>(null) }
+    var weeklyGoalLoading by remember(session.userId) { mutableStateOf(true) }
+    var weeklyGoalSaving by remember(session.userId) { mutableStateOf(false) }
+    var weeklyGoalEditing by remember(session.userId) { mutableStateOf(false) }
+    var weeklyGoalHours by remember(session.userId) { mutableStateOf(5f) }
+    var weeklyGoalError by remember(session.userId) { mutableStateOf<String?>(null) }
     var taskTitle by remember { mutableStateOf("") }
     var taskDescription by remember { mutableStateOf("") }
     var selectedTaskSubjectId by remember { mutableStateOf<String?>(null) }
@@ -794,6 +800,20 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
             }
         } finally {
             tasksLoading = false
+        }
+    }
+
+    LaunchedEffect(session.accessToken) {
+        weeklyGoalLoading = true
+        weeklyGoalError = null
+        try {
+            val summary = withContext(Dispatchers.IO) { api.loadWeeklyGoal(session) }
+            weeklyGoal = summary
+            summary.weeklyGoalMinutes?.let { weeklyGoalHours = (it / 60f).coerceIn(1f, 30f) }
+        } catch (e: Exception) {
+            weeklyGoalError = e.message ?: "Weekly goal could not load."
+        } finally {
+            weeklyGoalLoading = false
         }
     }
 
@@ -865,6 +885,86 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Weekly study goal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("Focused study time this week", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (weeklyGoal?.weeklyGoalMinutes != null && !weeklyGoalEditing) {
+                            TextButton(onClick = { weeklyGoalEditing = true }) { Text("Edit") }
+                        }
+                    }
+                    when {
+                        weeklyGoalLoading -> Text("Loading focused study time…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        weeklyGoalError != null && weeklyGoal == null -> Text(weeklyGoalError!!, color = MaterialTheme.colorScheme.error)
+                        weeklyGoalEditing -> {
+                            Text("${weeklyGoalHours.toInt()} hours per week", fontWeight = FontWeight.SemiBold)
+                            androidx.compose.material3.Slider(
+                                value = weeklyGoalHours,
+                                onValueChange = { weeklyGoalHours = it },
+                                valueRange = 1f..30f,
+                                steps = 28,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    onClick = {
+                                        weeklyGoalSaving = true
+                                        weeklyGoalError = null
+                                        taskScope.launch {
+                                            try {
+                                                val saved = withContext(Dispatchers.IO) { api.saveWeeklyGoal(session, weeklyGoalHours.toInt() * 60) }
+                                                weeklyGoal = saved
+                                                weeklyGoalEditing = false
+                                            } catch (e: Exception) {
+                                                weeklyGoalError = e.message ?: "Weekly goal could not be saved."
+                                            } finally {
+                                                weeklyGoalSaving = false
+                                            }
+                                        }
+                                    },
+                                    enabled = !weeklyGoalSaving,
+                                    modifier = Modifier.weight(1f),
+                                ) { Text(if (weeklyGoalSaving) "Saving…" else if (weeklyGoal?.weeklyGoalMinutes == null) "Set goal" else "Update goal") }
+                                OutlinedButton(onClick = { weeklyGoalEditing = false }, enabled = !weeklyGoalSaving) { Text("Cancel") }
+                            }
+                        }
+                        else -> {
+                            val goal = weeklyGoal ?: NativeWeeklyGoalSummary(null, 0, null, false, false, false)
+                            if (goal.weeklyGoalMinutes != null) {
+                                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                    Text("${goal.minutesThisWeek}m", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                    Text("of ${goal.weeklyGoalMinutes}m goal", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { (goal.percentComplete ?: 0) / 100f },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    when {
+                                        goal.goalMet -> "Goal reached this week 🎉"
+                                        goal.goalSourceHistory -> "Target based on your recent focus sessions"
+                                        else -> "Keep building your focused-study time."
+                                    },
+                                    color = if (goal.goalMet) ShadePrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            } else {
+                                Text(
+                                    if (goal.minutesThisWeek > 0) "${goal.minutesThisWeek}m focused this week. Set a target to track your progress." else "Your target appears after a couple of focus sessions, or set one yourself.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                OutlinedButton(onClick = { weeklyGoalEditing = true }, modifier = Modifier.fillMaxWidth()) { Text("Set my own goal") }
+                            }
+                            weeklyGoalError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                         }
                     }
                 }
