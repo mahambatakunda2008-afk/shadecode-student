@@ -149,3 +149,10 @@ Implementation commits: `0dad2c0`, `611a0d0`, and `a918151`. CI for head `a91815
 A follow-up review found that the sync worker refreshed credentials from a session snapshot and then wrote the refreshed session unconditionally. A concurrent sign-in or token refresh could therefore be overwritten by stale credentials from the worker. Both the ordinary pending-operation path and the Room sync path now call `NativeStore.saveSessionIfUnchanged`, which atomically compares the active account ID and refresh token before saving. If another session update has won, the worker stops without using or persisting the stale result.
 
 The existing instrumentation test `NativePracticePersistenceTest.refreshedCredentialsOnlyReplaceTheExactSessionThatRequestedRefresh` verifies successful compare-and-save, rejection after a newer refresh token is stored, and rejection after an account switch. Implementation commit: `dc6d14ceff62f3ecdd121cb0aa4fd5da6d9c8198`. CI for this new head has not yet completed at the time of this update.
+
+
+### Coroutine cancellation preservation
+
+A further sync-boundary review found that broad `Exception` handling could convert coroutine cancellation into an ordinary retry result. The Room delivery boundary now rethrows `CancellationException` during both network delivery and queue-row removal, allowing WorkManager/coroutine cancellation to propagate instead of being swallowed. `NativeRoomSyncDeliveryTest.coroutineCancellationIsPropagatedInsteadOfConvertedIntoRetry` covers cancellation during delivery and confirms the queue row is not removed.
+
+Implementation commits: `522eae8e5dc4d85f548d0cf390b8764782707e72` and `a75c56a6339e2fc7ee201ea8715a0f6d9e2c0fea`. Android CI for the new head is pending.
