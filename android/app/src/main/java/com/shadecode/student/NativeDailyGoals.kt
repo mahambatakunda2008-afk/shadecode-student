@@ -5,13 +5,20 @@ import java.time.temporal.ChronoUnit
 
 internal enum class NativeDailyGoalKind { EXAM_PREP, RESUME_LESSON }
 
+internal data class NativeDailyLesson(
+    val id: String,
+    val title: String,
+    val subject: String,
+    val progress: Float,
+)
+
 internal data class NativeDailyGoal(
     val id: String,
     val kind: NativeDailyGoalKind,
     val title: String,
     val detail: String,
     val exam: NativeUpcomingExam? = null,
-    val lesson: NativeLessonEntity? = null,
+    val lessonId: String? = null,
 )
 
 /**
@@ -22,7 +29,7 @@ internal data class NativeDailyGoal(
  */
 internal fun buildNativeDailyGoals(
     exams: List<NativeUpcomingExam>,
-    recentLesson: NativeLessonEntity?,
+    recentLesson: NativeDailyLesson?,
     today: LocalDate = LocalDate.now(),
     limit: Int = 3,
 ): List<NativeDailyGoal> {
@@ -58,8 +65,8 @@ internal fun buildNativeDailyGoals(
                 id = "lesson-${it.id}",
                 kind = NativeDailyGoalKind.RESUME_LESSON,
                 title = "Finish ${it.title}",
-                detail = "${(it.progress * 100).toInt()}% complete",
-                lesson = it,
+                detail = "${it.subject} · ${(it.progress * 100).toInt()}% complete",
+                lessonId = it.id,
             )
         }
     return buildList {
