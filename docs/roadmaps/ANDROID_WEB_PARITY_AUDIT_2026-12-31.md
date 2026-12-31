@@ -82,7 +82,7 @@ Inspected the actual web dashboard chain:
 | Progress and performance | Overall completion and average exam score metrics from student-intelligence services | Local lesson completion/practice summary; no equivalent exam-score metric evidenced | Partial |
 | Subject progress | Subject tiles show completion percentage and completed/total lessons, opening the subject | Dashboard subject rows now show locally recorded completed/total lesson counts and a completion bar from Room lesson-progress records | Partial |
 | Recent learning | Three most recently attempted lessons with subject, progress and resume action | Dashboard now resumes the latest in-progress cached lesson from account-scoped Room progress; currently one resume card, not the web three-item list | Partial |
-| Upcoming exams | Next five dated exams from the account | Exam Hub and Exam Simulation entry cards; no upcoming-exam list evidenced | Gap |
+| Upcoming exams | Next five dated exams from the account | Dashboard now queries the account's next five dated exams and displays subject/date; no offline cache yet | Partial |
 | Weak areas and insight | Weak-topic focus card with score and practice action, plus latest Cortex insight | Saved Cortex insight feed; no equivalent scored weak-area action evidenced | Partial |
 | Export | Exports a progress summary from dashboard | No dashboard export affordance evidenced | Gap |
 | Resilience | Cached core/intelligence data, stale-data banner, independent retries and non-blocking secondary requests | Local Room/store data and offline task fallback exist, but dashboard-level cache/freshness and independent recovery need review | Partial |
@@ -92,7 +92,7 @@ Inspected the actual web dashboard chain:
 ### Dashboard implementation order
 1. Align the top of the dashboard around a learner-specific next action, with a real destination and honest fallback when Cortex has no recommendation.
 2. Subject-level completion counts and bars are surfaced from local Room records. The dashboard now also presents a real next action: the first unfinished task opens the task list; when no unfinished task exists, Continue learning opens the native Learn destination. This is an honest native fallback, not a claim that Android has web's Cortex-ranked recommendation engine. Recent-lesson resume now uses the canonical lesson ID stored in account-scoped Room progress and opens the native lesson reader. Android currently surfaces one latest in-progress lesson rather than the web's three-item recent-learning list.
-3. Add upcoming exams and a unified daily-goal surface once the native APIs/data contracts are confirmed.
+3. Upcoming exams are now displayed from the same account-scoped `exams` table, ordered by date and limited to five. The dashboard handles unavailable network data honestly but does not yet cache the schedule offline. Next, add a unified daily-goal surface after confirming the web goal/review data contract.
 4. Align streak, goal, weak-area and export behavior without inventing metrics or treating local activity as server-confirmed mastery.
 5. Test cached, empty, error, offline and reconnect states on Android and web.
 
