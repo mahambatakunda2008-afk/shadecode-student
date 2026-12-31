@@ -307,6 +307,9 @@ jobs:
       - name: Test Cortex provider-coordinator conformance in Deno
         run: deno test supabase/functions/cortex-chat/provider_coordinator_conformance_test.ts
 
+      - name: Test Cortex provider-budget conformance in Deno
+        run: deno test supabase/functions/cortex-chat/provider_budget_conformance_test.ts
+
       - name: Test exam outbox failure acknowledgement and batch orchestration
         run: deno test supabase/functions/process-exam-outbox/failure-acknowledgement_test.ts supabase/functions/process-exam-outbox/process-batch_test.ts
 
