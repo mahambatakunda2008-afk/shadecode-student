@@ -225,3 +225,10 @@ A dedicated `VoicePackInstallationGate` is now the intended application entry po
 The gate derives all three asset URLs from the signed release record and passes those locations to the existing installer, which still verifies exact sizes and SHA-256 hashes before activation. Catalogue refresh errors, missing/blocked releases, missing or malformed review records, changed licence documents and withdrawn acknowledgements fail closed before the first asset fetch. A focused test suite covers these denial paths and the allowed path.
 
 Important boundary: this gate does not yet create a learner-facing install action and is not wired into the shipped app. The production catalogue endpoint and signing trust store remain unconfigured; therefore no real release can currently pass the gate in the shipped build. The low-level installer remains an internal implementation detail and must only be invoked through this gate. Build, tests and Windows acceptance are pending.
+
+
+## Narration installation action and release switch (2026-12-31)
+
+The Windows narration settings now render a per-release install action connected to `VoicePackInstallationGate`. If deliberately enabled in a future release, the action runs the gate on the IO dispatcher, reports success/failure, and rechecks the fresh signed catalogue, exact-release local review and all asset hashes before download. It does not accept caller-supplied asset URLs.
+
+The shipped application explicitly injects `narrationInstallationEnabled = false`. The button is therefore visible but disabled, with an explanation that production signing trust and runtime activation/discovery are not released. The application constructs the gate and installer, but it does not configure an endpoint or trusted key. In addition, the narration engine currently starts with empty approved release/voice lists; simply downloading a pack would not make it available for playback. Both production trust configuration and a reviewed engine refresh/activation lifecycle are required before flipping the release switch. No production endpoint, key or voice assets have been added. Build, tests and Windows acceptance remain pending.
