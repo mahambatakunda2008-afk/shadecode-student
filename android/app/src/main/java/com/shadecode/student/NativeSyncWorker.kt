@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -43,7 +44,16 @@ class NativeSyncWorker(
             }
             try {
                 executePendingOperation(item, session, api, store)
+                // The request may finish after a different learner signs in. Keep
+                // this account's durable operation queued rather than acknowledging
+                // it from a worker whose session is no longer active.
+                val afterDelivery = store.readSession()
+                if (!isNativeSyncForActiveAccount(afterDelivery?.userId, workerAccountId)) {
+                    return@withContext Result.success()
+                }
                 store.removePendingOperation(workerAccountId, item.id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 if (isAuthenticationFailure(error)) {
                     try {
@@ -68,8 +78,14 @@ class NativeSyncWorker(
                             return@withContext Result.success()
                         }
                         executePendingOperation(item, session, api, store)
+                        val afterRetry = store.readSession()
+                        if (!isNativeSyncForActiveAccount(afterRetry?.userId, workerAccountId)) {
+                            return@withContext Result.success()
+                        }
                         store.removePendingOperation(workerAccountId, item.id)
                         continue
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (_: Exception) {
                         return@withContext Result.retry()
                     }
