@@ -10,6 +10,7 @@ export interface GeminiHttpRequestOptions {
   temperature: number;
   jsonResponse?: boolean;
   timeoutMs: number;
+  signal?: AbortSignal;
   fetchWithTimeout: (url: string, request: RequestInit, timeoutMs: number) => Promise<Response>;
   parseRetryAfterMs?: (value: string | null) => number | undefined;
 }
@@ -19,6 +20,7 @@ export async function requestGeminiContent(options: GeminiHttpRequestOptions): P
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${options.model}:generateContent?key=${options.apiKey}`;
   const response = await options.fetchWithTimeout(url, {
     method: "POST",
+    signal: options.signal,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(buildGeminiGenerateContentBody({
       prompt: options.prompt,
