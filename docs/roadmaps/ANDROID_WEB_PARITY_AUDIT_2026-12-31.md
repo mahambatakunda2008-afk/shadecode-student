@@ -78,7 +78,7 @@ Inspected the actual web dashboard chain:
 | Learner greeting/context | Time/activity-aware greeting and learner name | Generic greeting plus display name | Partial |
 | Next best action | Cortex recommendation with reason, duration and Begin action; first-topic fallback for new learners | Cortex insight history, but no equivalent prioritized next-action card evidenced | Gap |
 | Daily goals/review | Builds up to three goals from urgent exams (0–7 days), high-priority evidence-backed review, latest unfinished lesson, later exams (8–21 days), standard review and Cortex recommendations | Android now has a native daily-goal card ranking urgent exams, latest unfinished lesson and later exams from saved dates/progress; evidence-backed review and Cortex recommendation inputs remain unconnected | Partial |
-| Streak and goal tracker | Canonical Cortex streak plus weekly focused-study-time goal | Android reads and displays canonical current/best streak and weekly freeze availability; weekly focused-study-time goal setup/progress is still missing | Partial |
+| Streak and goal tracker | Canonical Cortex streak plus weekly focused-study-time goal | Android reads the canonical current/best streak and weekly freeze availability, and reads/saves the same focused-session goal and current-week duration; both native summaries currently require a connection | Partial |
 | Progress and performance | Overall completion and average exam score metrics from student-intelligence services | Local lesson completion/practice summary; no equivalent exam-score metric evidenced | Partial |
 | Subject progress | Subject tiles show completion percentage and completed/total lessons, opening the subject | Dashboard subject rows now show locally recorded completed/total lesson counts and a completion bar from Room lesson-progress records | Partial |
 | Recent learning | Three most recently attempted lessons with subject, progress and resume action | Dashboard now resumes the latest in-progress cached lesson from account-scoped Room progress; currently one resume card, not the web three-item list | Partial |
@@ -93,7 +93,7 @@ Inspected the actual web dashboard chain:
 1. Align the top of the dashboard around a learner-specific next action, with a real destination and honest fallback when Cortex has no recommendation.
 2. Subject-level completion counts and bars are surfaced from local Room records. The dashboard now also presents a real next action: the first unfinished task opens the task list; when no unfinished task exists, Continue learning opens the native Learn destination. This is an honest native fallback, not a claim that Android has web's Cortex-ranked recommendation engine. Recent-lesson resume now uses the canonical lesson ID stored in account-scoped Room progress and opens the native lesson reader. Android currently surfaces one latest in-progress lesson rather than the web's three-item recent-learning list.
 3. Upcoming exams are displayed from the account-scoped `exams` table, ordered by date and limited to five. The native daily-goal card now applies the web goal's 21-day exam window, seven-day urgent tier, one-exam-per-subject rule and unfinished-lesson placement. The schedule is not cached offline yet. Review suggestions and Cortex recommendations are intentionally not fabricated: the authenticated web student-context route needs a supported app-origin configuration or a dedicated native/Edge contract before those inputs can be connected.
-4. Add native weekly focused-study-time goal setup/progress, then weak-area and export behavior without inventing metrics or treating local activity as server-confirmed mastery.
+4. Finish offline/recovery behavior for streak and weekly-goal summaries, then weak-area and export behavior without inventing metrics or treating local activity as server-confirmed mastery.
 5. Test cached, empty, error, offline and reconnect states on Android and web.
 
 
@@ -161,7 +161,7 @@ A feature is **parity complete** only when:
 
 Android now persists the latest five upcoming exam records in DataStore under an account-specific key. The dashboard reads that learner's cached records immediately, refreshes from the authenticated Supabase API, and replaces the cache only after a successful response. If refresh fails, the dashboard retains the account-scoped snapshot and labels it as offline data. An authoritative empty server response is also saved, so previously removed exams do not reappear after a successful refresh.
 
-The cache stores only exam ID, subject label and exam date; it does not store credentials or additional learner profile data. Account IDs are part of the preference key, and an empty account ID is rejected. The implementation has been committed, but its latest Android build and emulator verification are pending.
+The cache stores only exam ID, subject label and exam date; it does not store credentials or additional learner profile data. Account IDs are part of the preference key, and an empty account ID is rejected.
 
 ### Canonical study-streak display
 
