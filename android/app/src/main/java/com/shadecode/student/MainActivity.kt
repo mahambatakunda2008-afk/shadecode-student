@@ -807,7 +807,10 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     }
 
     val dailyGoals = remember(upcomingExams, recentLesson) {
-        buildNativeDailyGoals(upcomingExams, recentLesson)
+        buildNativeDailyGoals(
+            upcomingExams,
+            recentLesson?.let { NativeDailyLesson(it.id, it.title, subjects.firstOrNull { subject -> subject.id == it.subjectId }?.name ?: "Saved lesson", it.progress) },
+        )
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -828,7 +831,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                             when (goal.kind) {
                                 NativeDailyGoalKind.EXAM_PREP -> Button(onClick = onOpenExamSimulation, modifier = Modifier.fillMaxWidth()) { Text("Practise") }
                                 NativeDailyGoalKind.RESUME_LESSON -> Button(
-                                    onClick = { goal.lesson?.let(onResumeLesson) },
+                                    onClick = { recentLesson?.takeIf { it.id == goal.lessonId }?.let(onResumeLesson) },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) { Text("Continue lesson") }
                             }
