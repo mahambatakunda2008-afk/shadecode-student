@@ -1,4 +1,4 @@
-import { ProviderRequestError } from "./provider-error";
+import { ProviderRequestError } from "./provider-error.ts";
 
 export interface CloudflareAiRequestOptions {
   url: string;
