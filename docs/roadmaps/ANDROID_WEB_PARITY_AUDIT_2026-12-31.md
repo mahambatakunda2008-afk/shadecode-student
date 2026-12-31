@@ -93,7 +93,7 @@ Inspected the actual web dashboard chain:
 1. Align the top of the dashboard around a learner-specific next action, with a real destination and honest fallback when Cortex has no recommendation.
 2. Subject-level completion counts and bars are surfaced from local Room records. The dashboard now also presents a real next action: the first unfinished task opens the task list; when no unfinished task exists, Continue learning opens the native Learn destination. This is an honest native fallback, not a claim that Android has web's Cortex-ranked recommendation engine. Recent-lesson resume now uses the canonical lesson ID stored in account-scoped Room progress and opens the native lesson reader. Android currently surfaces one latest in-progress lesson rather than the web's three-item recent-learning list.
 3. Upcoming exams are displayed from the account-scoped `exams` table, ordered by date and limited to five. The native daily-goal card now applies the web goal's 21-day exam window, seven-day urgent tier, one-exam-per-subject rule and unfinished-lesson placement. The schedule is not cached offline yet. Review suggestions and Cortex recommendations are intentionally not fabricated: the authenticated web student-context route needs a supported app-origin configuration or a dedicated native/Edge contract before those inputs can be connected.
-4. Finish offline/recovery behavior for streak and weekly-goal summaries, then weak-area and export behavior without inventing metrics or treating local activity as server-confirmed mastery.
+4. Add direct weak-topic navigation, full PDF/CSV/JSON export parity, and offline/recovery behavior for streak and weekly-goal summaries without inventing metrics or treating local activity as server-confirmed mastery.
 5. Test cached, empty, error, offline and reconnect states on Android and web.
 
 
@@ -145,9 +145,9 @@ A feature is **parity complete** only when:
 
 ## Immediate next work
 
-1. Verify the native daily-goal ranking with Android unit tests and emulator smoke tests.
-2. Connect evidence-backed review suggestions and Cortex recommendations through an authenticated, configured app-origin or native Edge contract; do not hardcode a deployment hostname.
-3. Add offline exam cache and test empty, error, offline and reconnect states.
+1. Finish Android emulator smoke and packaging workflows for the current parity branch; unit tests and web CI have passed on the latest recorded head.
+2. Add direct weak-topic navigation and full PDF/CSV/JSON dashboard export parity, then test the complete actions.
+3. Connect evidence-backed review suggestions and Cortex recommendations through the authenticated student-context contract after the canonical Cloudflare app origin is supplied by deployment configuration; do not hardcode a guessed hostname.
 4. Continue parity across Dashboard → Courses/subjects → Learn → Exam Hub/Exam Sim → Tasks/Focus → Progress, recording test evidence and commit SHAs.
 
 ## Explicit non-claims
