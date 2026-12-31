@@ -278,6 +278,13 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
                 licenceReviewStore = services.narrationLicenceReviewStore,
                 installationGate = services.narrationInstallationGate,
                 installationEnabled = services.narrationInstallationEnabled,
+                onCatalogueChanged = { catalogue ->
+                    services.narrationEngine.let { engine ->
+                        if (engine is WindowsSherpaCliNarrationEngine) {
+                            engine.refreshInstalledVoicePacks(catalogue.availableReleases())
+                        }
+                    }
+                },
             )
             HorizontalDivider()
         }
