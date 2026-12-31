@@ -56,6 +56,27 @@ internal class SignedVoicePackCatalogueLoaderTest {
     }
 
     @Test
+    fun rejectsMissingOrUnsafeRuntimeProfileMetadata() {
+        val pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+        val loader = SignedVoicePackCatalogueLoader(
+            VoicePackCatalogueSignatureVerifier(listOf(TrustedVoiceCatalogueKey("test-key", pair.public))),
+        )
+        val missingProfile = releaseJson("english-zw", "en-ZW", true).apply {
+            remove("runtimeProfile")
+        }
+        val missingPayload = JSONObject().put("schemaVersion", 2).put("releases", JSONArray().put(missingProfile))
+            .toString().toByteArray()
+        assertFailsWith<IllegalArgumentException> { loader.load(envelope(missingPayload, pair.private)) }
+
+        val unsafeProfile = releaseJson("english-zw", "en-ZW", true).apply {
+            getJSONObject("runtimeProfile").put("modelFileName", "../outside.onnx")
+        }
+        val unsafePayload = JSONObject().put("schemaVersion", 2).put("releases", JSONArray().put(unsafeProfile))
+            .toString().toByteArray()
+        assertFailsWith<IllegalArgumentException> { loader.load(envelope(unsafePayload, pair.private)) }
+    }
+
+    @Test
     fun rejectsMalformedUtf8AndOversizedEnvelope() {
         val pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
         val loader = SignedVoicePackCatalogueLoader(
