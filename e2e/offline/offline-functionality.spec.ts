@@ -425,6 +425,9 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
     response.request().method() === "POST",
     { timeout: 30_000 },
   );
+  // The global check-in survey is unrelated to this quiz workflow. Dismiss it
+  // when present so its fixed-position panel cannot intercept quiz controls.
+  await page.getByRole("button", { name: "Dismiss survey" }).click({ timeout: 1_500 }).catch(() => undefined);
   await page.getByRole("button", { name: "Retake" }).click();
   const retakeResponse = await retakeResponsePromise;
   expect(retakeResponse.ok(), "the server must issue a fresh retake attempt").toBe(true);
@@ -435,6 +438,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   await expect(answerGroup).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Quiz Complete")).toHaveCount(0);
   const retakeFirstOption = page.getByRole("radio").first();
+  await page.getByRole("button", { name: "Dismiss survey" }).click({ timeout: 1_500 }).catch(() => undefined);
   await retakeFirstOption.click();
   await expect(retakeFirstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
   const retakeConfirm = page.getByRole("button", { name: "Confirm Answer" });
