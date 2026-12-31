@@ -254,3 +254,11 @@ Added an injected HTTPS catalogue source with redirect rejection, timeouts, boun
 - Removes only the selected version and preserves other installed versions. Asset corruption can be cleaned up if the manifest still authenticates the selected identity; mismatched manifests fail closed.
 - Added tests for version isolation and symlinked version-path rejection.
 - No removal UI or app-level engine refresh is wired. Production trust is unconfigured and installation remains disabled. Build/tests/Windows acceptance pending.
+
+### App-level narration install/remove lifecycle wiring (2026-12-31)
+
+- Settings now apply a verified cached catalogue at startup and refresh the engine inventory after explicit catalogue refresh.
+- After a successful install or removal, settings fetch a fresh signed catalogue and rebuild the engine's verified installed-voice snapshot. The UI reflects installed state and offers version-scoped removal.
+- Removal goes through the gate and requires a fresh signed catalogue identity, but does not require the release to remain production-eligible. This lets learners clean up a withdrawn release safely.
+- Signed runtime filenames are constrained to the installer's verified package layout (`model.onnx`, `tokens.txt`, `lexicon.txt`) to prevent a mismatch between downloaded file names and engine paths.
+- Production endpoint/key/voice remain unconfigured and the action switch stays disabled. Build/tests/Windows acceptance pending.
