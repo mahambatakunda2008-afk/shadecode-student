@@ -80,7 +80,7 @@ Inspected the actual web dashboard chain:
 | Daily goals/review | Builds goals from lessons, exams, review suggestions and activity; actions open the relevant workflow | No equivalent unified daily-goal/review surface evidenced | Gap |
 | Streak and goal tracker | Dedicated streak and goal tracker components | Not evidenced on dashboard | Gap |
 | Progress and performance | Overall completion and average exam score metrics from student-intelligence services | Local lesson completion/practice summary; no equivalent exam-score metric evidenced | Partial |
-| Subject progress | Subject tiles show completion percentage and completed/total lessons, opening the subject | Subject names only in dashboard list; analytics shows aggregate local lesson progress | Partial |
+| Subject progress | Subject tiles show completion percentage and completed/total lessons, opening the subject | Dashboard subject rows now show locally recorded completed/total lesson counts and a completion bar from Room lesson-progress records | Partial |
 | Recent learning | Three most recently attempted lessons with subject, progress and resume action | Recent practice attempts are shown in learning analytics; no recent-lesson resume list evidenced | Partial |
 | Upcoming exams | Next five dated exams from the account | Exam Hub and Exam Simulation entry cards; no upcoming-exam list evidenced | Gap |
 | Weak areas and insight | Weak-topic focus card with score and practice action, plus latest Cortex insight | Saved Cortex insight feed; no equivalent scored weak-area action evidenced | Partial |
@@ -91,7 +91,7 @@ Inspected the actual web dashboard chain:
 
 ### Dashboard implementation order
 1. Align the top of the dashboard around a learner-specific next action, with a real destination and honest fallback when Cortex has no recommendation.
-2. Add subject-level completion and recent-lesson resume actions using the same canonical subject/lesson identifiers as Learn.
+2. Subject-level completion counts and bars are now surfaced from local Room records. Next, add recent-lesson resume actions using the same canonical subject/lesson identifiers as Learn.
 3. Add upcoming exams and a unified daily-goal surface once the native APIs/data contracts are confirmed.
 4. Align streak, goal, weak-area and export behavior without inventing metrics or treating local activity as server-confirmed mastery.
 5. Test cached, empty, error, offline and reconnect states on Android and web.
