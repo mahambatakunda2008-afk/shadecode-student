@@ -740,6 +740,8 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     var tasks by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
     var subjectProgress by remember(session.userId) { mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()) }
     var recentLesson by remember(session.userId) { mutableStateOf<NativeLessonEntity?>(null) }
+    var recentLessons by remember(session.userId) { mutableStateOf<List<NativeLessonEntity>>(emptyList()) }
+    var recentLessonProgress by remember(session.userId) { mutableStateOf<Map<String, Float>>(emptyMap()) }
     var upcomingExams by remember(session.userId) { mutableStateOf<List<NativeUpcomingExam>>(emptyList()) }
     var upcomingExamsLoading by remember(session.userId) { mutableStateOf(true) }
     var upcomingExamsOffline by remember(session.userId) { mutableStateOf(false) }
@@ -766,10 +768,15 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         subjectProgress = withContext(Dispatchers.IO) {
             val records = database.progress().allForAccount(session.userId)
             val cachedLessons = database.lessons().all().associateBy { it.id }
-            recentLesson = records.asSequence()
+            val unfinishedRecent = records.asSequence()
                 .filter { !it.completed && it.progress > 0f }
                 .mapNotNull { cachedLessons[it.lessonId] }
-                .firstOrNull()
+                .distinctBy { it.id }
+                .take(3)
+                .toList()
+            recentLessons = unfinishedRecent
+            recentLessonProgress = records.associate { it.lessonId to it.progress.coerceIn(0f, 1f) }
+            recentLesson = unfinishedRecent.firstOrNull()
             subjects.associate { subject ->
                 val total = database.lessons().forSubject(subject.id).size
                 val completed = records.count {
@@ -1027,6 +1034,31 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                 }
             }
         }
+        if (recentLessons.isNotEmpty()) item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Recently touched", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    recentLessons.forEach { lesson ->
+                        val progress = recentLessonProgress[lesson.id] ?: lesson.progress
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(lesson.title, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${subjects.firstOrNull { it.id == lesson.subjectId }?.name ?: "Subject"} · ${(progress * 100).toInt()}% complete",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            TextButton(onClick = { onResumeLesson(lesson) }) { Text("Resume") }
+                        }
+                    }
+                }
+            }
+        }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1060,6 +1092,39 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         item { NativeExamHubEntryCard(subjects, onOpenExamHub) }
         item { NativeExamSimulationEntryCard(subjects, onOpenExamSimulation) }
         item { NativeVirtualLabEntryCard(onOpenVirtualLab) }
+        item {
+            OutlinedButton(
+                onClick = {
+                    val subjectLines = subjects.joinToString("\n") { subject ->
+                        val (done, total) = subjectProgress[subject.id] ?: (0 to 0)
+                        "${subject.name}: $done/$total lessons completed"
+                    }
+                    val examLines = upcomingExams.joinToString("\n") { "${it.subject}: ${it.examDate}" }.ifBlank { "No upcoming exams scheduled." }
+                    val summary = buildString {
+                        appendLine("ShadeCode Student progress summary")
+                        appendLine("Learner: ${profile?.displayName?.ifBlank { "Student" } ?: "Student"}")
+                        appendLine("Generated: ${java.time.Instant.now()}")
+                        appendLine()
+                        appendLine("Weekly focused study: ${weeklyGoal?.minutesThisWeek ?: 0} minutes")
+                        weeklyGoal?.weeklyGoalMinutes?.let { appendLine("Weekly goal: $it minutes") }
+                        appendLine()
+                        appendLine("Subjects")
+                        appendLine(subjectLines.ifBlank { "No subjects available." })
+                        appendLine()
+                        appendLine("Upcoming exams")
+                        appendLine(examLines)
+                    }
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "ShadeCode Student progress summary")
+                        putExtra(Intent.EXTRA_TEXT, summary)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(Intent.createChooser(send, "Share progress summary").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Share progress summary") }
+        }
         item { Text("My subjects", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         if (subjects.isEmpty()) item { Text("No subjects selected yet. Complete onboarding to start learning.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         else items(subjects) { subject ->
