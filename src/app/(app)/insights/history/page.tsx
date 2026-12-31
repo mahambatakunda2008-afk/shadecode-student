@@ -230,6 +230,9 @@ export default function InsightHistoryPage() {
               </p>
             </div>
           </div>
+          <Link href="/insights/learning-signals" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#22D3EE]/25 bg-[#22D3EE]/[0.06] px-3 text-[12px] font-semibold text-[#67E8F9] hover:bg-[#22D3EE]/[0.1]">
+            <BrainCircuit className="h-3.5 w-3.5" /> View verified learning signals
+          </Link>
         </div>
 
         {/* ── States ── */}
