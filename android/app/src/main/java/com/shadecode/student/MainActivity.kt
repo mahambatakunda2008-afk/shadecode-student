@@ -46,6 +46,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -737,6 +738,7 @@ internal fun NativeTimetableScreen(
 @Composable
 internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, database: NativeDatabase, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit) {
     var tasks by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
+    var subjectProgress by remember(session.userId) { mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()) }
     var taskTitle by remember { mutableStateOf("") }
     var taskDescription by remember { mutableStateOf("") }
     var selectedTaskSubjectId by remember { mutableStateOf<String?>(null) }
@@ -746,8 +748,18 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     val context = LocalContext.current.applicationContext
     val store = remember(context) { NativeStore(context) }
 
-    LaunchedEffect(subjects) {
+    LaunchedEffect(subjects, session.userId) {
         if (selectedTaskSubjectId == null || subjects.none { it.id == selectedTaskSubjectId }) selectedTaskSubjectId = subjects.firstOrNull()?.id
+        subjectProgress = withContext(Dispatchers.IO) {
+            val records = database.progress().allForAccount(session.userId)
+            subjects.associate { subject ->
+                val total = database.lessons().forSubject(subject.id).size
+                val completed = records.count {
+                    it.subjectId == subject.id && (it.completed || it.progress >= 0.999f)
+                }
+                subject.id to (completed to total)
+            }
+        }
     }
 
     LaunchedEffect(session.accessToken) {
@@ -790,7 +802,9 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         item { NativeVirtualLabEntryCard(onOpenVirtualLab) }
         item { Text("My subjects", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         if (subjects.isEmpty()) item { Text("No subjects selected yet. Complete onboarding to start learning.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        else items(subjects) { SubjectRow(it.name) }
+        else items(subjects) { subject ->
+            SubjectRow(subject.name, subjectProgress[subject.id])
+        }
 
         item {
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
@@ -933,11 +947,28 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
 }
 
 @Composable
-private fun SubjectRow(subject: String) {
+private fun SubjectRow(subject: String, progress: Pair<Int, Int>?) {
+    val completed = progress?.first ?: 0
+    val total = progress?.second ?: 0
+    val fraction = if (total > 0) (completed.toFloat() / total).coerceIn(0f, 1f) else 0f
     Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = RoundedCornerShape(16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).background(ShadePrimary.copy(alpha = 0.14f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Book, null, tint = ShadePrimary) }
-            Spacer(Modifier.width(14.dp)); Text(subject.replace('_', ' ').replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).background(ShadePrimary.copy(alpha = 0.14f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Book, null, tint = ShadePrimary) }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(subject.replace('_', ' ').replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (total > 0) "$completed of $total lessons completed" else "Lesson progress will appear after this subject syncs",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (total > 0) Text("${(fraction * 100).toInt()}%", fontWeight = FontWeight.Bold, color = ShadePrimary)
+            }
+            if (total > 0) {
+                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+            }
         }
     }
 }
