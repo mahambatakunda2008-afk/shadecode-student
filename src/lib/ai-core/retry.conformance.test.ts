@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { runWithRetry } from "./retry";
+import { parseRetryAfterMs, runWithRetry } from "./retry";
 import { makeRetryScenarioError, retryConformanceCases } from "../../../tests/ai-core/retry-cases";
 
 describe("runWithRetry shared conformance cases", () => {
+  it("parses Retry-After delta-seconds and HTTP dates", () => {
+    expect(parseRetryAfterMs("1.5", 1000)).toBe(1500);
+    expect(parseRetryAfterMs("Thu, 01 Jan 1970 00:00:03 GMT", 1000)).toBe(2000);
+    expect(parseRetryAfterMs("invalid", 1000)).toBeUndefined();
+  });
   for (const scenario of retryConformanceCases) {
     it(scenario.name, async () => {
       const trace: string[] = [];
