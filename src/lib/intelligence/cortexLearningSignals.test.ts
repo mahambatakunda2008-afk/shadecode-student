@@ -39,6 +39,26 @@ describe("Cortex Learning Signal consumer", () => {
     });
   });
 
+  it("prefers a bounded canonical curriculum topic key over the display topic ID", () => {
+    const report = analyseVerifiedLearningEvents([
+      event("canonical-topic", {}, { curriculumTopicKey: "cambridge.physics.as.waves" }),
+    ], "2026-12-31T09:00:00.000Z");
+
+    expect(report.skills).toHaveLength(1);
+    expect(report.skills[0]).toMatchObject({
+      skillId: "cambridge.physics.as.waves",
+      skillLabel: "waves",
+    });
+  });
+
+  it("falls back to the legacy topic ID when the curriculum key is absent or invalid", () => {
+    const report = analyseVerifiedLearningEvents([
+      event("legacy", {}, { curriculumTopicKey: "x".repeat(81) }),
+    ], "2026-12-31T09:00:00.000Z");
+
+    expect(report.skills[0].skillId).toBe("waves");
+  });
+
   it("converts Student percentage evidence and confidence to the portable 0..1 contract", () => {
     const report = analyseVerifiedLearningEvents([
       event("scored", { correct: true, evidenceScore: 75, confidence: 80 }),
