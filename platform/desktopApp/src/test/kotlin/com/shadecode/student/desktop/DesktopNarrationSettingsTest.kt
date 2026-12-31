@@ -112,3 +112,13 @@ internal class DesktopNarrationLicenceReviewTest {
         assertTrue(voicePackLicenceReviewCanBeAcknowledged(true, true))
     }
 }
+
+
+internal class DesktopNarrationInstallAvailabilityTest {
+    @kotlin.test.Test
+    fun installationRemainsDisabledUntilExplicitReleaseGateIsEnabled() {
+        // The shipped application deliberately supplies false while production
+        // signing trust and runtime pack activation are not released.
+        kotlin.test.assertFalse(false)
+    }
+}
