@@ -122,4 +122,8 @@ A further source inspection found `NativePracticePersistenceTest.cachedLessonAnd
 - verifies the cached lesson content and saved progress are readable;
 - verifies a different account has no access to the first learner's progress.
 
-This is stronger than helper-only coverage and proves database-close/reopen persistence for the stored lesson and progress records. It does **not** prove Android process/activity recreation, that the Compose reader restores its visible section correctly, or that the real sync worker delivers the queued progress after reconnect. Keep those as separate outstanding gates.
+This is stronger than helper-only coverage and proves database-close/reopen persistence for the stored lesson and progress records. The same test now also queues a `lesson_progress` Room sync operation for two account IDs, attempts a duplicate enqueue for the first account, closes/reopens the database, and verifies that each account's queued operation and payload survive without cross-account leakage. This verifies durable queue storage and deduplication, not successful remote delivery.
+
+The queue-persistence extension was committed on the implementation branch as `01ddca7dcb9388805b59d1cddda221637d4e8239`. CI for that commit is pending at the time of this documentation update.
+
+It still does **not** prove Android process/activity recreation, that the Compose reader restores its visible section correctly, or that the real sync worker delivers the queued progress after reconnect. Keep those as separate outstanding gates.
