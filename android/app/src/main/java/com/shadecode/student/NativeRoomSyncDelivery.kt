@@ -1,5 +1,7 @@
 package com.shadecode.student
 
+import kotlinx.coroutines.CancellationException
+
 /**
  * Small, testable boundary around delivery of a durable Room sync row.
  * A row is removed only after delivery succeeds and the same learner account
@@ -30,6 +32,8 @@ internal suspend fun deliverNativeRoomSyncItem(
         deliver()
     } catch (_: NativeSyncAccountChangedException) {
         return NativeRoomSyncDeliveryResult.ACCOUNT_CHANGED
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (_: Exception) {
         return NativeRoomSyncDeliveryResult.RETRY
     }
@@ -41,6 +45,8 @@ internal suspend fun deliverNativeRoomSyncItem(
     return try {
         remove()
         NativeRoomSyncDeliveryResult.DELIVERED
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (_: Exception) {
         // The server may already have accepted the idempotent operation.
         // Keep the durable row so a later run can safely retry it.
