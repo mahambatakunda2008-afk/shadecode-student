@@ -45,7 +45,20 @@ internal class VoicePackInstallManager(
         require(assetLocations.keys == VoicePackAsset.entries.toSet()) {
             "A model, tokens and lexicon asset location are required."
         }
+        val signedLocations = mapOf(
+            VoicePackAsset.MODEL to URI(release.modelUrl),
+            VoicePackAsset.TOKENS to URI(release.tokensUrl),
+            VoicePackAsset.LEXICON to URI(release.lexiconUrl),
+        )
         assetLocations.values.forEach(::requireSafeHttpsUri)
+        require(assetLocations == signedLocations) {
+            "Asset locations must exactly match the authenticated catalogue URLs."
+        }
+        val expectedSizes = mapOf(
+            VoicePackAsset.MODEL to release.modelSizeBytes,
+            VoicePackAsset.TOKENS to release.tokensSizeBytes,
+            VoicePackAsset.LEXICON to release.lexiconSizeBytes,
+        )
 
         val root = rootDirectory.toAbsolutePath().normalize()
         val packRoot = root.resolve(release.id).normalize()
@@ -94,8 +107,8 @@ internal class VoicePackInstallManager(
                 require(Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
                     "Downloaded voice-pack asset is missing or is not a regular file."
                 }
-                require(Files.size(target) in 1..asset.maximumBytes) {
-                    "Downloaded ${asset.name.lowercase()} asset exceeds its permitted size."
+                require(Files.size(target) == expectedSizes.getValue(asset)) {
+                    "Downloaded ${asset.name.lowercase()} asset does not match its signed byte length."
                 }
                 require(sha256(target) == expectedHashes.getValue(asset)) {
                     "Downloaded ${asset.name.lowercase()} asset failed SHA-256 verification."
