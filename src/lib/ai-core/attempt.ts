@@ -5,9 +5,9 @@
  * The outer race remains the final bound when a transport ignores cancellation.
  */
 export type HardTimeoutResult<T> =
-  | { timedOut: false; cancelled: false; value: T }
-  | { timedOut: true; cancelled: false }
-  | { timedOut: false; cancelled: true };
+  | { timedOut: false; value: T }
+  | { timedOut: true }
+  | { cancelled: true };
 
 export async function runWithHardTimeout<T>(
   operation: (signal: AbortSignal) => Promise<T>,
@@ -17,7 +17,7 @@ export async function runWithHardTimeout<T>(
 ): Promise<HardTimeoutResult<T>> {
   const boundedTimeout = Math.max(0, Number.isFinite(timeoutMs) ? timeoutMs : 0);
   const boundedGrace = Math.max(0, Number.isFinite(graceMs) ? graceMs : 0);
-  if (externalSignal?.aborted) return { timedOut: false, cancelled: true };
+  if (externalSignal?.aborted) return { cancelled: true };
 
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -28,7 +28,7 @@ export async function runWithHardTimeout<T>(
     timer = setTimeout(() => {
       timedOut = true;
       controller.abort(new Error("Provider attempt timed out"));
-      resolve({ timedOut: true, cancelled: false });
+      resolve({ timedOut: true });
     }, boundedTimeout + boundedGrace);
   });
   const cancelled = new Promise<HardTimeoutResult<T>>(resolve => {
@@ -43,7 +43,7 @@ export async function runWithHardTimeout<T>(
   try {
     const operationResult = Promise.resolve()
       .then(() => operation(controller.signal))
-      .then(value => ({ timedOut: false as const, cancelled: false as const, value }));
+      .then(value => ({ timedOut: false as const, value }));
     return await Promise.race([operationResult, timeout, cancelled]);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
