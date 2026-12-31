@@ -53,11 +53,16 @@ class NativeSyncWorker(
                         }
                         session = api.refreshSession(beforeRefresh)
                         if (session.userId != workerAccountId) return@withContext Result.success()
-                        val beforeSave = store.readSession()
-                        if (!isNativeSyncForActiveAccount(beforeSave?.userId, workerAccountId)) {
+                        if (!store.saveSessionIfUnchanged(
+                                expectedUserId = beforeRefresh.userId,
+                                expectedRefreshToken = beforeRefresh.refreshToken,
+                                session = session,
+                            )
+                        ) {
+                            // A newer login or refresh won the race. Never overwrite it
+                            // with credentials produced from the stale session snapshot.
                             return@withContext Result.success()
                         }
-                        store.saveSession(session)
                         val beforeRetry = store.readSession()
                         if (!isNativeSyncForActiveAccount(beforeRetry?.userId, workerAccountId)) {
                             return@withContext Result.success()
@@ -118,11 +123,16 @@ class NativeSyncWorker(
                         if (refreshed.userId != workerAccountId) {
                             throw NativeSyncAccountChangedException()
                         }
-                        val beforeSave = store.readSession()
-                        if (!isNativeSyncForActiveAccount(beforeSave?.userId, workerAccountId)) {
+                        if (!store.saveSessionIfUnchanged(
+                                expectedUserId = beforeRefresh.userId,
+                                expectedRefreshToken = beforeRefresh.refreshToken,
+                                session = refreshed,
+                            )
+                        ) {
+                            // Another login/refresh changed the durable session while
+                            // this request was in flight. Stop without using stale tokens.
                             throw NativeSyncAccountChangedException()
                         }
-                        store.saveSession(refreshed)
                         val beforeRetry = store.readSession()
                         if (!isNativeSyncForActiveAccount(beforeRetry?.userId, workerAccountId)) {
                             throw NativeSyncAccountChangedException()
