@@ -65,11 +65,10 @@ internal class VoicePackInstallationGate(
         // Removal is limited to an exact release in a fresh, authenticated
         // catalogue. A stale UI card or caller-provided release cannot authorize it.
         val catalogue = catalogueProvider.refresh()
-        val release = catalogue.availableReleases().singleOrNull {
-            it.id == packId && it.version == packVersion
-        } ?: throw IllegalArgumentException(
-            "This exact release is no longer present in the fresh signed catalogue.",
-        )
+        val release = catalogue.releaseForRemoval(packId, packVersion)
+            ?: throw IllegalArgumentException(
+                "This exact release is no longer present in the fresh signed catalogue.",
+            )
         installManager.remove(release)
     }
 
