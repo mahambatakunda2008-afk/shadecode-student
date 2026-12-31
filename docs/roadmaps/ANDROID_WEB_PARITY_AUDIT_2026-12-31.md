@@ -155,3 +155,10 @@ A feature is **parity complete** only when:
 - This audit does not assert that every listed web route is complete.
 - This audit does not assert that every native screen has been runtime-tested.
 - This audit does not claim a production deployment, Android release or real-device acceptance.
+
+
+### Offline upcoming-exam cache
+
+Android now persists the latest five upcoming exam records in DataStore under an account-specific key. The dashboard reads that learner's cached records immediately, refreshes from the authenticated Supabase API, and replaces the cache only after a successful response. If refresh fails, the dashboard retains the account-scoped snapshot and labels it as offline data. An authoritative empty server response is also saved, so previously removed exams do not reappear after a successful refresh.
+
+The cache stores only exam ID, subject label and exam date; it does not store credentials or additional learner profile data. Account IDs are part of the preference key, and an empty account ID is rejected. The implementation has been committed, but its latest Android build and emulator verification are pending.
