@@ -145,14 +145,16 @@ A feature is **parity complete** only when:
 
 ## Latest-head verification update (2027-01-01)
 
-The Android implementation verification target was `60791a0327f9c7cd217d0cf5f3ac77e94db13cad`; the audit-only documentation commit that records this evidence follows it.
+The latest verified PR head is `dc99603c82b5d8119fe64cdfab0c26cf717d7e97`.
 
-- CI run #12274 passed on this head.
-- Android emulator smoke run #927 passed on this head: unit tests, debug APK build, native runtime architecture verification, and Pixel 6 emulator install/launch.
-- Android App packaging run #5225 passed on this head: project validation, unit tests, instrumentation-test compilation, debug APK build, emulator install/launch, signed release APK and Play Store AAB build, signature/package metadata verification, checksum generation and artifact uploads.
-- The signed release APK, AAB, debug APK and checksums are available from [workflow run #5225](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/53017269162). The release and checksum artifacts expire 2027-01-30; the debug artifact expires 2027-01-14.
-- The connected FileProvider instrumentation test covering TXT/CSV/JSON/PDF passed in emulator run #926 on earlier commit `b2f300114b4d09239f1959202633248492ae6501`. Run #5225 compiled the instrumentation tests but did not execute them on an emulator. Do not attribute the connected instrumentation pass to the latest head.
+- CI run #53052333559 passed.
+- Android emulator smoke run #53052333519 passed: unit tests, debug APK build, native runtime architecture verification, and Pixel 6 emulator install/launch.
+- Android App packaging run #53052333568 passed: project validation, Android unit tests, instrumentation-test compilation, debug APK build, emulator install/launch, signed release APK and Play Store AAB build, signature/package metadata verification, checksum generation and artifact uploads.
+- The signed release APK, Play Store AAB, debug APK and checksums are available from [workflow run #53052333568](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/53052333568). Release/AAB/checksum artifacts expire 2027-01-30; debug APK expires 2027-01-14.
+- The emulator smoke workflow does **not** execute connected Android instrumentation tests. Packaging compiles instrumentation tests but does not execute them. Therefore the newly added Compose navigation instrumentation tests remain unverified on an emulator.
+- The connected FileProvider instrumentation test covering TXT/CSV/JSON/PDF passed in emulator run #926 on earlier commit `b2f300114b4d09239f1959202633248492ae6501`; do not attribute that connected pass to the latest head.
 - The topic-matching helper has unit coverage. A dedicated Compose end-to-end Dashboard → Learn navigation assertion remains outstanding.
+- Exam-performance parser tests, native dashboard integration, Android unit tests, instrumentation-test compilation, debug install/launch and signed release packaging all passed on the latest head. This verifies the implemented exam-performance code's build and unit-test path, but does not establish connected instrumentation-test coverage or full web parity.
 
 The previous “Immediate next work” checklist below is superseded by this update. Remaining parity and integration gaps are still listed above and are not considered complete.
 
@@ -204,4 +206,4 @@ The dedicated weak-topic Dashboard → Learn end-to-end test remains separate an
 - Legacy score-only entries remain supported using the web service's backward-compatible percentage interpretation.
 - Empty history and sync failure have separate honest UI states; no synthetic zero score is shown.
 - Parser tests cover empty history, chronological recent-five aggregation, legacy entries, and malformed rows.
-- CI and emulator verification for this addition are pending. Do not mark this parity item verified until the new workflow runs pass.
+- Latest-head CI and Android packaging passed on `dc99603c82b5d8119fe64cdfab0c26cf717d7e97`. The parser tests passed with Android unit tests; instrumentation tests compiled, and the APK installed/launched on Pixel 6. The emulator smoke workflow does not execute connected instrumentation tests, so no connected UI-test pass is claimed.
