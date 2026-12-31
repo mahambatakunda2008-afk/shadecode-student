@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
  * Exam Sim. The More sheet exposes the remaining native destinations without
  * pretending that web-only features already have native implementations.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StudentBottomNavigation(
     selected: Int,
