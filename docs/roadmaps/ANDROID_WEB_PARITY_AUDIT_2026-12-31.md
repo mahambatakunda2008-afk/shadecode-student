@@ -91,7 +91,7 @@ Inspected the actual web dashboard chain:
 
 ### Dashboard implementation order
 1. Align the top of the dashboard around a learner-specific next action, with a real destination and honest fallback when Cortex has no recommendation.
-2. Subject-level completion counts and bars are now surfaced from local Room records. Next, add recent-lesson resume actions using the same canonical subject/lesson identifiers as Learn.
+2. Subject-level completion counts and bars are surfaced from local Room records. The dashboard now also presents a real next action: the first unfinished task opens the task list; when no unfinished task exists, Continue learning opens the native Learn destination. This is an honest native fallback, not a claim that Android has web's Cortex-ranked recommendation engine. Recent-lesson resume actions remain to be implemented using canonical lesson identifiers.
 3. Add upcoming exams and a unified daily-goal surface once the native APIs/data contracts are confirmed.
 4. Align streak, goal, weak-area and export behavior without inventing metrics or treating local activity as server-confirmed mastery.
 5. Test cached, empty, error, offline and reconnect states on Android and web.
