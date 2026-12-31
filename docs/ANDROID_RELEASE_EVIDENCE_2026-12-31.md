@@ -110,3 +110,16 @@ Existing unit-test evidence:
 | Retry after transient failure | Queue remains durable and retries without duplicate completion | Not verified end-to-end |
 
 Do not close the recovery gate based only on the current unit tests. Add Android instrumentation or repository/worker integration tests, then run the lifecycle matrix on a physical device.
+
+
+### Additional existing persistence coverage
+
+A further source inspection found `NativePracticePersistenceTest.cachedLessonAndAccountScopedProgressRemainAvailableAfterOfflineRestart`. This instrumentation test:
+
+- writes a cached lesson and account-scoped progress row to Room;
+- closes the database;
+- opens the same database again without requiring network access;
+- verifies the cached lesson content and saved progress are readable;
+- verifies a different account has no access to the first learner's progress.
+
+This is stronger than helper-only coverage and proves database-close/reopen persistence for the stored lesson and progress records. It does **not** prove Android process/activity recreation, that the Compose reader restores its visible section correctly, or that the real sync worker delivers the queued progress after reconnect. Keep those as separate outstanding gates.
