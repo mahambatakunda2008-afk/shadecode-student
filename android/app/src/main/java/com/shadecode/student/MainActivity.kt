@@ -757,6 +757,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     var weeklyGoalEditing by remember(session.userId) { mutableStateOf(false) }
     var weeklyGoalHours by remember(session.userId) { mutableStateOf(5f) }
     var weeklyGoalError by remember(session.userId) { mutableStateOf<String?>(null) }
+    var showExportMenu by remember(session.userId) { mutableStateOf(false) }
     var taskTitle by remember { mutableStateOf("") }
     var taskDescription by remember { mutableStateOf("") }
     var selectedTaskSubjectId by remember { mutableStateOf<String?>(null) }
@@ -1147,37 +1148,41 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         item { NativeExamSimulationEntryCard(subjects, onOpenExamSimulation) }
         item { NativeVirtualLabEntryCard(onOpenVirtualLab) }
         item {
-            OutlinedButton(
-                onClick = {
-                    val subjectLines = subjects.joinToString("\n") { subject ->
-                        val (done, total) = subjectProgress[subject.id] ?: (0 to 0)
-                        "${subject.name}: $done/$total lessons completed"
+            Box {
+                OutlinedButton(
+                    onClick = { showExportMenu = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Export progress summary") }
+                androidx.compose.material3.DropdownMenu(
+                    expanded = showExportMenu,
+                    onDismissRequest = { showExportMenu = false },
+                ) {
+                    NativeProgressExportFormat.values().forEach { format ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Export as ${format.name}") },
+                            onClick = {
+                                showExportMenu = false
+                                val exportData = NativeProgressExportData(
+                                    learner = profile?.displayName?.ifBlank { "Student" } ?: "Student",
+                                    generatedAt = java.time.Instant.now().toString(),
+                                    weeklyFocusMinutes = weeklyGoal?.minutesThisWeek ?: 0,
+                                    weeklyGoalMinutes = weeklyGoal?.weeklyGoalMinutes,
+                                    subjects = subjects.map { subject ->
+                                        val (done, total) = subjectProgress[subject.id] ?: (0 to 0)
+                                        NativeProgressExportSubject(subject.name, done, total)
+                                    },
+                                    upcomingExams = upcomingExams.map { NativeProgressExportExam(it.subject, it.examDate) },
+                                )
+                                val send = NativeProgressExporter.createShareIntent(context, exportData, format)
+                                context.startActivity(
+                                    Intent.createChooser(send, "Export progress as ${format.name}")
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            },
+                        )
                     }
-                    val examLines = upcomingExams.joinToString("\n") { "${it.subject}: ${it.examDate}" }.ifBlank { "No upcoming exams scheduled." }
-                    val summary = buildString {
-                        appendLine("ShadeCode Student progress summary")
-                        appendLine("Learner: ${profile?.displayName?.ifBlank { "Student" } ?: "Student"}")
-                        appendLine("Generated: ${java.time.Instant.now()}")
-                        appendLine()
-                        appendLine("Weekly focused study: ${weeklyGoal?.minutesThisWeek ?: 0} minutes")
-                        weeklyGoal?.weeklyGoalMinutes?.let { appendLine("Weekly goal: $it minutes") }
-                        appendLine()
-                        appendLine("Subjects")
-                        appendLine(subjectLines.ifBlank { "No subjects available." })
-                        appendLine()
-                        appendLine("Upcoming exams")
-                        appendLine(examLines)
-                    }
-                    val send = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "ShadeCode Student progress summary")
-                        putExtra(Intent.EXTRA_TEXT, summary)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(Intent.createChooser(send, "Share progress summary").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Share progress summary") }
+                }
+            }
         }
         item { Text("My subjects", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         if (subjects.isEmpty()) item { Text("No subjects selected yet. Complete onboarding to start learning.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
