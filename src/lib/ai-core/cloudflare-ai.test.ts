@@ -47,4 +47,16 @@ describe("requestCloudflareAi", () => {
       fetchWithTimeout: async () => response(200, {}),
     })).resolves.toBeNull();
   });
+  it("forwards the provider-attempt abort signal to fetch", async () => {
+    const controller = new AbortController();
+    const fetchWithTimeout = vi.fn(async (_url: string, request: RequestInit) => {
+      expect(request.signal).toBe(controller.signal);
+      return response(200, { result: { response: "ok" } });
+    });
+    await requestCloudflareAi({
+      url: "https://api.cloudflare.com/ai/run/model", apiToken: "test-token",
+      prompt: "Explain", maxTokens: 100, timeoutMs: 100,
+      signal: controller.signal, fetchWithTimeout,
+    });
+  });
 });
