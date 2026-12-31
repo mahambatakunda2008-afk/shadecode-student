@@ -246,3 +246,11 @@ Added an injected HTTPS catalogue source with redirect rejection, timeouts, boun
 - Added a release-to-engine mapping and an engine refresh overload that derives runtime profiles from the same authenticated release records used for asset verification.
 - Added tests for profile mapping and rejection of missing/unsafe metadata.
 - No production values, key, endpoint or voice asset are configured. App-level refresh/removal lifecycle remains outstanding; installation stays disabled. Build/tests/Windows acceptance pending.
+
+### Version-scoped voice-pack removal primitive (2026-12-31)
+
+- Added `VoicePackInstallManager.remove(release)` under the existing per-pack installation mutex.
+- Validates the selected ID/version path, rejects symlinked path components, and requires the exact manifest schema and release identity before deleting.
+- Removes only the selected version and preserves other installed versions. Asset corruption can be cleaned up if the manifest still authenticates the selected identity; mismatched manifests fail closed.
+- Added tests for version isolation and symlinked version-path rejection.
+- No removal UI or app-level engine refresh is wired. Production trust is unconfigured and installation remains disabled. Build/tests/Windows acceptance pending.
