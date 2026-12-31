@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, fix/exam-hub-subject-access, fix/library-subject-access-followup]
   pull_request:
-    branches: [main, fix/exam-hub-subject-access, feat/sif-002-portable-ai-core]
+    branches: [main, fix/exam-hub-subject-access, feat/sif-002-portable-ai-core, feat/sif-003-ai-core-conformance]
 
 jobs:
   profile_privacy_contract:
