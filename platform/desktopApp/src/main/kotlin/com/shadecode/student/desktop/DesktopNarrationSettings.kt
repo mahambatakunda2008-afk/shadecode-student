@@ -170,10 +170,56 @@ private fun VoicePackLicenceReview(
 }
 
 @Composable
+private fun VoicePackInstallAction(
+    release: DesktopNarrationVoicePackRelease,
+    gate: VoicePackInstallationGate?,
+    enabled: Boolean,
+) {
+    val scope = rememberCoroutineScope()
+    var busy by remember(release.id, release.version) { mutableStateOf(false) }
+    var result by remember(release.id, release.version) { mutableStateOf<String?>(null) }
+    OutlinedButton(
+        onClick = {
+            val installer = gate ?: return@OutlinedButton
+            if (busy || !enabled) return@OutlinedButton
+            busy = true
+            result = null
+            scope.launch {
+                try {
+                    val installedPath = withContext(Dispatchers.IO) {
+                        installer.install(release.id, release.version)
+                    }
+                    result = "Verified voice pack installed at $installedPath. Restart the app before expecting the narration engine to discover newly installed assets."
+                } catch (failure: Exception) {
+                    result = "Installation blocked: ${failure.message ?: "eligibility or asset verification failed"}"
+                } finally {
+                    busy = false
+                }
+            }
+        },
+        enabled = enabled && gate != null && !busy,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(if (busy) "Verifying and installing…" else "Install this voice")
+    }
+    Text(
+        result ?: when {
+            !enabled -> "Installation unavailable in this build: production signing trust and runtime activation have not been released."
+            gate == null -> "Installation gate is not connected."
+            else -> "Installation re-checks the signed catalogue and local licence review immediately before downloading."
+        },
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.secondary,
+    )
+}
+
+@Composable
 internal fun DesktopNarrationSettings(
     engine: DesktopNarrationEngine,
     catalogueSource: VoicePackCatalogueSource? = null,
     licenceReviewStore: VoicePackLicenceReviewStore = remember { VoicePackLicenceReviewStore() },
+    installationGate: VoicePackInstallationGate? = null,
+    installationEnabled: Boolean = false,
 ) {
     val status = desktopNarrationSettingsStatus(engine.capabilities())
     var catalogue by remember(catalogueSource) {
@@ -255,6 +301,11 @@ internal fun DesktopNarrationSettings(
                 Text("Language: ${release.languageTag}", style = MaterialTheme.typography.bodySmall)
                 Text("Format: ${release.modelFormat}", style = MaterialTheme.typography.bodySmall)
                 VoicePackLicenceReview(release, licenceReviewStore)
+                VoicePackInstallAction(
+                    release = release,
+                    gate = installationGate,
+                    enabled = installationEnabled && configured,
+                )
             }
         }
         catalogue?.blockedReleases()?.forEach { (identity, blockers) ->
