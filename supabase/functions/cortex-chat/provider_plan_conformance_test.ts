@@ -5,7 +5,7 @@ import { providerPlanConformanceCases } from "../../../tests/ai-core/provider-pl
 Deno.test("Cortex provider plan matches shared conformance scenarios", async (t) => {
   for (const scenario of providerPlanConformanceCases) {
     await t.step(scenario.name, () => {
-      assertEquals(buildProviderPlan(scenario.input), scenario.expected);
+      assertEquals(JSON.stringify(buildProviderPlan(scenario.input)), JSON.stringify(scenario.expected));
     });
   }
 });
