@@ -16,6 +16,14 @@ internal class DesktopNarrationVoicePackCatalogue(
         }
     }
 
+    /**
+     * Returns a release record from this already-authenticated catalogue for
+     * identity-scoped cleanup. Unlike installation, removal does not require
+     * the release to remain production-eligible.
+     */
+    fun releaseForRemoval(id: String, version: String): DesktopNarrationVoicePackRelease? =
+        uniqueCandidates.singleOrNull { it.id == id && it.version == version }
+
     /** Only fully eligible releases may be presented as production choices. */
     fun availableReleases(): List<DesktopNarrationVoicePackRelease> =
         uniqueCandidates
