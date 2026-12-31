@@ -377,6 +377,75 @@ class NativeApi {
     }
 
     /** Read the canonical Cortex streak record. Updates remain owned by the learning event pipeline. */
+    /** Read the same weekly focused-study-time metric used by the web dashboard. */
+    fun loadWeeklyGoal(session: NativeSession): NativeWeeklyGoalSummary {
+        val weekStart = java.time.LocalDate.now(java.time.ZoneOffset.UTC).let { today ->
+            today.minusDays((today.dayOfWeek.value - 1).toLong())
+        }
+        val weekStartInstant = weekStart.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toString()
+        val profileRows = JSONArray(
+            request(
+                "GET",
+                "/rest/v1/profiles?select=weekly_goal_minutes&id=eq.${session.userId}&limit=1",
+                accessToken = session.accessToken,
+            )
+        )
+        val configuredGoal = profileRows.optJSONObject(0)?.let { row ->
+            if (row.isNull("weekly_goal_minutes")) null else row.optInt("weekly_goal_minutes").takeIf { it > 0 }
+        }
+        val currentRows = JSONArray(
+            request(
+                "GET",
+                "/rest/v1/focus_sessions?select=duration_minutes&user_id=eq.${session.userId}&created_at=gte.${weekStartInstant}",
+                accessToken = session.accessToken,
+            )
+        )
+        var minutesThisWeek = 0
+        for (i in 0 until currentRows.length()) {
+            minutesThisWeek += currentRows.optJSONObject(i)?.optInt("duration_minutes", 0)?.coerceAtLeast(0) ?: 0
+        }
+        val suggested = if (configuredGoal == null) {
+            val historyStart = weekStart.minusWeeks(4).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toString()
+            val historyRows = JSONArray(
+                request(
+                    "GET",
+                    "/rest/v1/focus_sessions?select=created_at,duration_minutes&user_id=eq.${session.userId}&created_at=gte.${historyStart}&created_at=lt.${weekStartInstant}",
+                    accessToken = session.accessToken,
+                )
+            )
+            val totals = IntArray(4)
+            for (i in 0 until historyRows.length()) {
+                val row = historyRows.optJSONObject(i) ?: continue
+                val timestamp = runCatching { java.time.Instant.parse(row.optString("created_at")) }.getOrNull() ?: continue
+                val date = timestamp.atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                val daysBack = java.time.temporal.ChronoUnit.DAYS.between(date, weekStart)
+                val bucket = ((daysBack - 1) / 7).toInt()
+                if (bucket in totals.indices) totals[bucket] += row.optInt("duration_minutes", 0).coerceAtLeast(0)
+            }
+            val active = totals.filter { it > 0 }
+            if (active.size < 2) null else {
+                val average = active.average()
+                (kotlin.math.round(average / 15.0).toInt() * 15).coerceIn(30, 4200)
+            }
+        } else null
+        val target = configuredGoal ?: suggested
+        val percent = target?.let { ((minutesThisWeek.toDouble() / it) * 100.0).toInt().coerceIn(0, 100) }
+        return NativeWeeklyGoalSummary(target, minutesThisWeek, percent, target != null && minutesThisWeek >= target, configuredGoal != null, suggested != null)
+    }
+
+    /** Persist a learner-selected weekly target, then return fresh progress. */
+    fun saveWeeklyGoal(session: NativeSession, weeklyGoalMinutes: Int): NativeWeeklyGoalSummary {
+        require(weeklyGoalMinutes in 30..4200) { "Weekly goal must be between 30 and 4200 minutes." }
+        request(
+            "PATCH",
+            "/rest/v1/profiles?id=eq.${session.userId}",
+            JSONObject().put("weekly_goal_minutes", weeklyGoalMinutes).toString(),
+            accessToken = session.accessToken,
+            prefer = "return=minimal",
+        )
+        return loadWeeklyGoal(session)
+    }
+
     fun loadStreakSummary(session: NativeSession): NativeStreakSummary {
         val rows = JSONArray(
             request(
@@ -1009,6 +1078,14 @@ data class NativeCortexAiHealth(
 data class NativeTask(val id: String, val subjectId: String, val title: String, val description: String, val dueDate: String?, val completed: Boolean)
 data class NativeUpcomingExam(val id: String, val subject: String, val examDate: String)
 data class NativeStreakSummary(val currentStreak: Int, val longestStreak: Int, val freezeAvailable: Boolean)
+data class NativeWeeklyGoalSummary(
+    val weeklyGoalMinutes: Int?,
+    val minutesThisWeek: Int,
+    val percentComplete: Int?,
+    val goalMet: Boolean,
+    val goalSourceSet: Boolean,
+    val goalSourceHistory: Boolean,
+)
 
 data class NativeSession(val accessToken: String, val refreshToken: String, val userId: String, val email: String)
 
