@@ -61,6 +61,18 @@ internal class VoicePackInstallationGate(
         return VoicePackInstallationEligibility(allowed = true, release = release)
     }
 
+    suspend fun remove(packId: String, packVersion: String): Boolean = withContext(Dispatchers.IO) {
+        // Removal is limited to an exact release in a fresh, authenticated
+        // catalogue. A stale UI card or caller-provided release cannot authorize it.
+        val catalogue = catalogueProvider.refresh()
+        val release = catalogue.availableReleases().singleOrNull {
+            it.id == packId && it.version == packVersion
+        } ?: throw IllegalArgumentException(
+            "This exact release is no longer present in the fresh signed catalogue.",
+        )
+        installManager.remove(release)
+    }
+
     suspend fun install(packId: String, packVersion: String): Path = withContext(Dispatchers.IO) {
         // Re-fetch and re-check immediately before any asset request. No cached
         // catalogue or caller-supplied URL can authorize an installation.
