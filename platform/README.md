@@ -209,3 +209,13 @@ Added an injected HTTPS catalogue source with redirect rejection, timeouts, boun
 - Uses same-directory temporary files and atomic replacement; validates schema and release/document identity; rejects symlinked storage roots and record files.
 - Learners can withdraw the saved review acknowledgement. Withdrawal is durable; a new review can be recorded later. New versions/document references do not inherit the old acknowledgement.
 - This is review history, not legal consent or permission to download/install. Installation remains disabled. Current-head build, tests and Windows acceptance remain pending.
+
+
+### Pre-download narration installation gate (2026-12-31)
+
+- Added a gate that requires a fresh signed catalogue refresh for every eligibility check/install attempt; cache is never installation authority.
+- Requires the exact release to be present in the fresh catalogue's production-eligible list and a local acknowledged review for the exact release and licence/provenance URLs.
+- Derives asset URLs from signed metadata; the installer still verifies signed byte lengths and SHA-256 hashes before activation.
+- Missing/invalid catalogue, blocked release, absent/withdrawn review or changed licence references fail closed before asset download.
+- Added tests for unavailable catalogue, absent release, missing review, successful reviewed install, withdrawal and changed licence reference.
+- Gate is not yet wired to a learner-facing install action. Production endpoint/trust key remain unconfigured; build/tests/Windows acceptance pending.
