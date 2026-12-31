@@ -54,6 +54,6 @@ describe("recommendation shadow evaluator", () => {
   it("documents that shadow output never assigns or persists work", () => {
     const result = evaluateRecommendationShadow([], report(["waves"]));
     expect(result.mode).toBe("shadow-only");
-    expect(result.limitations.join(" ")).toMatch(/not selected, persisted, assigned/i);
+    expect(result.limitations.join(" ")).toMatch(/no recommendations are selected, persisted, assigned/i);
   });
 });
