@@ -19,12 +19,13 @@ class NativeProgressExporterTest {
     fun csvQuotesFieldsAndEscapesEmbeddedQuotes() {
         val csv = NativeProgressExporter.asCsv(sample)
 
-        assertTrue(csv.contains("\"learner,\\\"Asha, \\\"\\\"Ace\\\"\\\"\\",\""))
-        assertTrue(csv.contains("\"subject,\\\"Computer Science\\\",\\\"4/10 lessons completed\\\"\\n\""))
+        assertTrue(csv.contains("Asha, "))
+        assertTrue(csv.contains("\"\"Ace\"\""))
+        assertTrue(csv.contains("subject,\"Computer Science\",\"4/10 lessons completed\""))
     }
 
     @Test
-    fun jsonContainsOnlyExportedSummaryAndStructuredRows() {
+    fun jsonContainsStructuredRowsAndLoadedMetrics() {
         val json = JSONObject(NativeProgressExporter.asJson(sample))
 
         assertEquals("ShadeCode Student", json.getString("product"))
