@@ -806,14 +806,40 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         }
     }
 
+    val dailyGoals = remember(upcomingExams, recentLesson) {
+        buildNativeDailyGoals(upcomingExams, recentLesson)
+    }
+
     LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Spacer(Modifier.height(18.dp)); Text("Good to see you.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(profile?.displayName ?: "Student", color = ShadePrimary, style = MaterialTheme.typography.titleLarge)
         }
         item { Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(20.dp)) { Text("Your learning system", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Spacer(Modifier.height(8.dp))
-                Text(if (loading) "Syncing your academic profile…" else if (error != null) "Offline mode: using your last saved subjects." else "Your subjects and learning context are connected.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Today's goals", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                when {
+                    upcomingExamsLoading && dailyGoals.isEmpty() -> Text("Building goals from your saved study data…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    dailyGoals.isEmpty() -> Text("No evidence-backed goals yet. Start a lesson or add an upcoming exam to build your plan.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> dailyGoals.forEach { goal ->
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(goal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(goal.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            when (goal.kind) {
+                                NativeDailyGoalKind.EXAM_PREP -> Button(onClick = onOpenExamSimulation, modifier = Modifier.fillMaxWidth()) { Text("Practise") }
+                                NativeDailyGoalKind.RESUME_LESSON -> Button(
+                                    onClick = { goal.lesson?.let(onResumeLesson) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("Continue lesson") }
+                            }
+                        }
+                    }
+                }
+                Text(
+                    "Goals use saved exam dates and lesson progress. Evidence-based review and Cortex-ranked recommendations are not connected here yet.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         } }
         item {
@@ -835,19 +861,6 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Button(onClick = onOpenLearn, modifier = Modifier.fillMaxWidth()) { Text("Continue learning") }
-                    }
-                }
-            }
-        }
-        recentLesson?.let { lesson ->
-            item {
-                Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Pick up where you left off", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(lesson.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text(subjects.firstOrNull { it.id == lesson.subjectId }?.name ?: "Saved lesson", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        LinearProgressIndicator(progress = { lesson.progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                        Button(onClick = { onResumeLesson(lesson) }, modifier = Modifier.fillMaxWidth()) { Text("Resume lesson") }
                     }
                 }
             }
