@@ -17,6 +17,11 @@ internal data class DesktopNarrationVoicePackRuntimeProfile(
         require(isSafeFileName(modelFileName)) { "Runtime model filename is invalid." }
         require(isSafeFileName(tokensFileName)) { "Runtime tokens filename is invalid." }
         require(isSafeFileName(lexiconFileName)) { "Runtime lexicon filename is invalid." }
+        require(
+            modelFileName == VoicePackAsset.MODEL.fileName &&
+                tokensFileName == VoicePackAsset.TOKENS.fileName &&
+                lexiconFileName == VoicePackAsset.LEXICON.fileName,
+        ) { "Runtime filenames must match the verified installer package layout." }
         require(sampleRateHz in 8_000..48_000) { "Runtime sample rate is outside the supported range." }
         require(speakerId >= 0) { "Runtime speaker ID cannot be negative." }
     }
