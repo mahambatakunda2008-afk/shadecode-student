@@ -39,7 +39,7 @@ class NativeDailyGoalsTest {
         val goals = buildNativeDailyGoals(exams, null, today, limit = 5)
 
         assertEquals(1, goals.size)
-        assertEquals("Physics exam in 3 days", goals.single().title)
+        assertEquals("physics exam in 3 days", goals.single().title)
     }
 
     @Test
