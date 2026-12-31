@@ -54,6 +54,7 @@ private data class DesktopAppServices(
     val examAttemptStore: DesktopExamAttemptStore,
     val narrationEngine: DesktopNarrationEngine,
     val narrationCatalogueSource: VoicePackCatalogueSource,
+    val narrationLicenceReviewStore: VoicePackLicenceReviewStore,
 )
 
 fun main() = application {
@@ -133,6 +134,7 @@ fun main() = application {
         examAttemptStore = examAttemptStore,
         narrationEngine = narrationEngine,
         narrationCatalogueSource = narrationCatalogueSource,
+        narrationLicenceReviewStore = VoicePackLicenceReviewStore(dataDirectory.resolve("voice-licence-reviews")),
     )
     Window(onCloseRequest = ::exitApplication, title = "Shadecode Student") {
         MaterialTheme {
@@ -257,7 +259,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
         }
 
         item {
-            DesktopNarrationSettings(services.narrationEngine, services.narrationCatalogueSource)
+            DesktopNarrationSettings(services.narrationEngine, services.narrationCatalogueSource, services.narrationLicenceReviewStore)
             HorizontalDivider()
         }
 
