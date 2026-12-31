@@ -1072,9 +1072,9 @@ internal fun LearnNativeScreen(
 ) {
     val context = LocalContext.current
     val cortex = remember { NativeCortexOrchestrator() }
-    var selectedSubjectId by remember(resumeLesson?.id) { mutableStateOf(resumeLesson?.subjectId) }
+    var selectedSubjectId by remember { mutableStateOf(resumeLesson?.subjectId) }
     var lessons by remember { mutableStateOf<List<NativeLessonEntity>>(emptyList()) }
-    var activeLesson by remember(resumeLesson?.id) { mutableStateOf(resumeLesson) }
+    var activeLesson by remember { mutableStateOf(resumeLesson) }
     var refreshing by remember { mutableStateOf(false) }; var offline by remember { mutableStateOf(false) }
     var localAvailable by remember { mutableStateOf(false) }
     var localTopic by remember { mutableStateOf("") }
@@ -1090,7 +1090,11 @@ internal fun LearnNativeScreen(
         localAvailable = withContext(Dispatchers.IO) { cortex.warmLocalModel() }
     }
     LaunchedEffect(resumeLesson?.id) {
-        if (resumeLesson != null) onResumeLessonConsumed()
+        if (resumeLesson != null) {
+            selectedSubjectId = resumeLesson.subjectId
+            activeLesson = resumeLesson
+            onResumeLessonConsumed()
+        }
     }
     LaunchedEffect(subjects) { if (selectedSubjectId == null || subjects.none { it.id == selectedSubjectId }) selectedSubjectId = subjects.firstOrNull()?.id }
     LaunchedEffect(selectedSubjectId) {
