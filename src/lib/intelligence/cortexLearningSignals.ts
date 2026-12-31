@@ -13,6 +13,9 @@ import {
  * self-assessed, unscored, unsupported and topic-less events are excluded.
  * No event is persisted, emitted, or fed back into the authoritative mastery
  * reducer. Duplicate canonical event IDs are ignored defensively.
+ *
+ * Identity prefers the canonical curriculumTopicKey when it is present and
+ * bounded; topicId remains the compatibility fallback for legacy events.
  */
 export function analyseVerifiedLearningEvents(
   events: readonly LearningEvent[],
@@ -29,10 +32,15 @@ export function analyseVerifiedLearningEvents(
 
     const observation = learningEventToObservation(event);
     if (!observation) continue;
-    if (observation.topicId.length > 80 || !observation.topicId.trim()) continue;
+
+    const curriculumTopicKey = event.curriculumTopicKey?.trim();
+    const skillId = curriculumTopicKey && curriculumTopicKey.length <= 80
+      ? curriculumTopicKey
+      : observation.topicId;
+    if (skillId.length > 80 || !skillId.trim()) continue;
 
     const attempt: LearningSignalAttempt = {
-      skillId: observation.topicId,
+      skillId,
       skillLabel: observation.topicId,
       correct: observation.correct,
       attemptedAt: observation.observedAt,
