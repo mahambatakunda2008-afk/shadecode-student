@@ -376,6 +376,27 @@ class NativeApi {
         }
     }
 
+    fun loadUpcomingExams(session: NativeSession): List<NativeUpcomingExam> {
+        val today = java.time.LocalDate.now(java.time.ZoneId.systemDefault()).toString()
+        val rows = JSONArray(
+            request(
+                "GET",
+                "/rest/v1/exams?select=id,subject,exam_date&user_id=eq.${session.userId}&exam_date=gte.$today&order=exam_date.asc&limit=5",
+                accessToken = session.accessToken,
+            )
+        )
+        return buildList {
+            for (i in 0 until rows.length()) {
+                val row = rows.getJSONObject(i)
+                val examDate = row.optString("exam_date").take(10)
+                val subject = row.optString("subject").trim()
+                if (examDate.isNotBlank() && subject.isNotBlank()) {
+                    add(NativeUpcomingExam(row.optString("id", "$i"), subject, examDate))
+                }
+            }
+        }
+    }
+
     fun createTask(session: NativeSession, title: String, description: String = "", linkedSubjectId: String = "", dueDate: String? = null): NativeTask {
         require(title.trim().isNotEmpty()) { "Enter a task title." }
         val body = JSONObject()
@@ -967,6 +988,7 @@ data class NativeCortexAiHealth(
 )
 
 data class NativeTask(val id: String, val subjectId: String, val title: String, val description: String, val dueDate: String?, val completed: Boolean)
+data class NativeUpcomingExam(val id: String, val subject: String, val examDate: String)
 
 data class NativeSession(val accessToken: String, val refreshToken: String, val userId: String, val email: String)
 
