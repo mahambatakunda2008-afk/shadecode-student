@@ -51,4 +51,18 @@ describe("requestChatCompletion", () => {
       errorPrefix: "Provider",
     })).resolves.toBeNull();
   });
+  it("forwards the provider-attempt abort signal without mutating the input request", async () => {
+    const controller = new AbortController();
+    const originalRequest: RequestInit = { method: "POST" };
+    const fetchWithTimeout = vi.fn(async (_url: string, request: RequestInit) => {
+      expect(request.signal).toBe(controller.signal);
+      return response(200, { choices: [{ message: { content: "ok" } }] });
+    });
+    await requestChatCompletion({
+      url: "https://provider.example/v1/chat/completions",
+      request: originalRequest, timeoutMs: 100, signal: controller.signal,
+      fetchWithTimeout, errorPrefix: "Provider",
+    });
+    expect(originalRequest.signal).toBeUndefined();
+  });
 });
