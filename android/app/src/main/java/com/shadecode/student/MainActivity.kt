@@ -740,6 +740,9 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     var tasks by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
     var subjectProgress by remember(session.userId) { mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()) }
     var recentLesson by remember(session.userId) { mutableStateOf<NativeLessonEntity?>(null) }
+    var upcomingExams by remember(session.userId) { mutableStateOf<List<NativeUpcomingExam>>(emptyList()) }
+    var upcomingExamsLoading by remember(session.userId) { mutableStateOf(true) }
+    var upcomingExamsOffline by remember(session.userId) { mutableStateOf(false) }
     var taskTitle by remember { mutableStateOf("") }
     var taskDescription by remember { mutableStateOf("") }
     var selectedTaskSubjectId by remember { mutableStateOf<String?>(null) }
@@ -791,6 +794,18 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         }
     }
 
+    LaunchedEffect(session.accessToken) {
+        upcomingExamsLoading = true
+        try {
+            upcomingExams = withContext(Dispatchers.IO) { api.loadUpcomingExams(session) }
+            upcomingExamsOffline = false
+        } catch (_: Exception) {
+            upcomingExamsOffline = true
+        } finally {
+            upcomingExamsLoading = false
+        }
+    }
+
     LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Spacer(Modifier.height(18.dp)); Text("Good to see you.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -833,6 +848,34 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                         Text(subjects.firstOrNull { it.id == lesson.subjectId }?.name ?: "Saved lesson", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         LinearProgressIndicator(progress = { lesson.progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                         Button(onClick = { onResumeLesson(lesson) }, modifier = Modifier.fillMaxWidth()) { Text("Resume lesson") }
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Upcoming exams", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    when {
+                        upcomingExamsLoading -> Text("Checking your exam schedule…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        upcomingExams.isNotEmpty() -> upcomingExams.forEach { exam ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(exam.subject, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                Text(exam.examDate, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        upcomingExamsOffline -> Text(
+                            "Your exam schedule could not sync. Check your connection to refresh it.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        else -> Text(
+                            "No upcoming exams are scheduled on your account.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
