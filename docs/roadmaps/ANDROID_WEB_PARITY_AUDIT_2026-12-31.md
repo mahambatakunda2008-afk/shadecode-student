@@ -162,3 +162,7 @@ A feature is **parity complete** only when:
 Android now persists the latest five upcoming exam records in DataStore under an account-specific key. The dashboard reads that learner's cached records immediately, refreshes from the authenticated Supabase API, and replaces the cache only after a successful response. If refresh fails, the dashboard retains the account-scoped snapshot and labels it as offline data. An authoritative empty server response is also saved, so previously removed exams do not reappear after a successful refresh.
 
 The cache stores only exam ID, subject label and exam date; it does not store credentials or additional learner profile data. Account IDs are part of the preference key, and an empty account ID is rejected. The implementation has been committed, but its latest Android build and emulator verification are pending.
+
+### Canonical study-streak display
+
+Android now reads `current_streak`, `longest_streak` and `streak_freeze_week` from the learner's own `cortex_memory` row using the authenticated Supabase REST session. It displays the same current/best streak and weekly freeze availability concepts as web. This is deliberately read-only: native does not create or mutate streak records, so canonical streak transitions remain owned by the existing learning-event pipeline. A failed read is shown as unavailable rather than inventing a zero streak. The display currently requires a connection and does not yet have an offline cache.
