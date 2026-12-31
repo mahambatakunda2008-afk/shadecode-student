@@ -231,7 +231,7 @@ internal fun StudentDestinationHost(
                     onOpenExamSimulation = { showExamSimulation = true },
                     onOpenVirtualLab = { showVirtualLab = true },
                     onOpenTasks = { showTasks = true },
-                    onOpenLearn = { selected = 1 },
+                    onOpenLearn = { onSelectDestination(1) },
                 )
                 5 -> NativeTimetableScreen(padding, session, api, subjects)
                 1 -> LearnNativeScreen(padding, session, profile, subjects, database, api, sessionStore)
