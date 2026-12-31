@@ -143,6 +143,52 @@ internal class VoicePackInstallManager(
         }
     }
 
+    /**
+     * Removes only the exact version named by a previously authenticated release.
+     * The on-disk manifest identity is checked before deletion; asset corruption
+     * does not prevent a learner from removing that same installed version.
+     */
+    suspend fun remove(release: DesktopNarrationVoicePackRelease): Boolean = withContext(Dispatchers.IO) {
+        val root = rootDirectory.toAbsolutePath().normalize()
+        val packRoot = root.resolve(release.id).normalize()
+        require(packRoot.startsWith(root)) { "Voice-pack identity escapes the installation directory." }
+        val destination = packRoot.resolve(release.version).normalize()
+        require(destination.startsWith(packRoot)) { "Voice-pack version escapes its installation directory." }
+
+        installLock(packRoot).withLock {
+            if (!Files.exists(destination, LinkOption.NOFOLLOW_LINKS)) return@withLock false
+            require(!Files.isSymbolicLink(root) && !Files.isSymbolicLink(packRoot) && !Files.isSymbolicLink(destination)) {
+                "Refusing to remove a voice pack through a symbolic-link path."
+            }
+            require(Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) &&
+                Files.isDirectory(packRoot, LinkOption.NOFOLLOW_LINKS) &&
+                Files.isDirectory(destination, LinkOption.NOFOLLOW_LINKS)
+            ) { "Voice-pack removal path is not a real directory." }
+
+            val manifest = destination.resolve("voice-pack.properties")
+            require(Files.isRegularFile(manifest, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(manifest)) {
+                "Cannot verify the installed voice-pack identity for removal."
+            }
+            val properties = Properties().also { value -> Files.newInputStream(manifest).use(value::load) }
+            val expectedKeys = setOf(
+                "id", "version", "languageTag", "modelSha256", "tokensSha256", "lexiconSha256",
+            )
+            require(properties.stringPropertyNames() == expectedKeys &&
+                properties.getProperty("id") == release.id &&
+                properties.getProperty("version") == release.version &&
+                properties.getProperty("languageTag") == release.languageTag &&
+                properties.getProperty("modelSha256") == release.modelSha256 &&
+                properties.getProperty("tokensSha256") == release.tokensSha256 &&
+                properties.getProperty("lexiconSha256") == release.lexiconSha256
+            ) { "Installed voice-pack manifest does not match the selected release." }
+
+            deleteTree(destination)
+            val remaining = Files.list(packRoot).use { it.findAny().isPresent }
+            if (!remaining) Files.deleteIfExists(packRoot)
+            true
+        }
+    }
+
     fun isVerifiedInstall(directory: Path, release: DesktopNarrationVoicePackRelease): Boolean {
         if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(directory)) return false
         val expected = mapOf(
