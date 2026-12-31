@@ -108,15 +108,40 @@ internal class WindowsSherpaCliNarrationEngineTest {
             val engine = workspace.engine(runtime, emptyList(), emptyMap(), RecordingRunner { })
             val versionTwo = workspace.root.resolve("voice-packs").resolve(pack.id).resolve("2.0.0")
             Files.createDirectories(versionTwo)
-            Files.write(versionTwo.resolve(pack.modelFileName), byteArrayOf(1))
-            Files.writeString(versionTwo.resolve(pack.tokensFileName), "test tokens")
-            Files.writeString(versionTwo.resolve(pack.lexiconFileName), "test lexicon")
+            Files.copy(
+                workspace.root.resolve("voice-packs").resolve(pack.id).resolve("1.0.0").resolve(pack.modelFileName),
+                versionTwo.resolve(pack.modelFileName),
+            )
+            Files.copy(
+                workspace.root.resolve("voice-packs").resolve(pack.id).resolve("1.0.0").resolve(pack.tokensFileName),
+                versionTwo.resolve(pack.tokensFileName),
+            )
+            Files.copy(
+                workspace.root.resolve("voice-packs").resolve(pack.id).resolve("1.0.0").resolve(pack.lexiconFileName),
+                versionTwo.resolve(pack.lexiconFileName),
+            )
+            val secondRelease = release.copy(version = "2.0.0")
+            val secondManifest = java.util.Properties().apply {
+                setProperty("id", secondRelease.id)
+                setProperty("version", secondRelease.version)
+                setProperty("languageTag", secondRelease.languageTag)
+                setProperty("modelSha256", secondRelease.modelSha256)
+                setProperty("tokensSha256", secondRelease.tokensSha256)
+                setProperty("lexiconSha256", secondRelease.lexiconSha256)
+            }
+            Files.newOutputStream(versionTwo.resolve("voice-pack.properties")).use {
+                secondManifest.store(it, "second test fixture")
+            }
             assertTrue(
-                engine.refreshInstalledVoicePacks(listOf(pack), listOf(release))
+                engine.refreshInstalledVoicePacks(listOf(pack), listOf(release, secondRelease))
                     .installedVoicePackIds.isEmpty(),
             )
-            Files.delete(versionTwo.resolve(pack.modelFileName))
-            Files.write(versionTwo.resolve(pack.modelFileName), byteArrayOf(9))
+            Files.delete(versionTwo.resolve("voice-pack.properties"))
+            Files.walk(versionTwo).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+            }
+            val originalModel = workspace.root.resolve("voice-packs").resolve(pack.id).resolve("1.0.0").resolve(pack.modelFileName)
+            Files.write(originalModel, byteArrayOf(9))
             assertTrue(
                 engine.refreshInstalledVoicePacks(listOf(pack), listOf(release))
                     .installedVoicePackIds.isEmpty(),
