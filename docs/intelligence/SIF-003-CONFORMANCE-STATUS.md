@@ -34,4 +34,4 @@ npm run check:cortex-ai-core-parity
 
 ## Current status
 
-Circuit-breaker and provider-plan conformance cases are implemented. CI verification is in progress for the provider-plan addition; the previous SIF-003 CI run passed typecheck, lint, the Vitest suite, and build with the circuit-breaker conformance step enabled.
+Circuit-breaker and provider-plan conformance cases are implemented and passed in both runtimes. Latest CI run: https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52932337482. Deno conformance, Edge Function checks, source parity, Node typecheck, lint, Vitest, and production build all passed.
