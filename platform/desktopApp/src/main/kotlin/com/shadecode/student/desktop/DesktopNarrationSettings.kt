@@ -24,6 +24,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal fun desktopNarrationInstallActionEnabled(
+    catalogueConfigured: Boolean,
+    releaseSwitchEnabled: Boolean,
+    gateAvailable: Boolean,
+): Boolean = catalogueConfigured && releaseSwitchEnabled && gateAvailable
+
 internal enum class DesktopNarrationCataloguePhase {
     NOT_CONFIGURED,
     LOADING,
@@ -304,7 +310,11 @@ internal fun DesktopNarrationSettings(
                 VoicePackInstallAction(
                     release = release,
                     gate = installationGate,
-                    enabled = installationEnabled && configured,
+                    enabled = desktopNarrationInstallActionEnabled(
+                        catalogueConfigured = configured,
+                        releaseSwitchEnabled = installationEnabled,
+                        gateAvailable = installationGate != null,
+                    ),
                 )
             }
         }
