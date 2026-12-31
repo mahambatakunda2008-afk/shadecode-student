@@ -49,4 +49,15 @@ describe("requestGeminiContent", () => {
       fetchWithTimeout: async () => response(200, { candidates: [{ finishReason: "SAFETY" }] }),
     })).rejects.toThrow("Gemini vision response blocked: SAFETY");
   });
+  it("forwards the provider-attempt abort signal to fetch", async () => {
+    const controller = new AbortController();
+    const fetchWithTimeout = vi.fn(async (_url: string, request: RequestInit) => {
+      expect(request.signal).toBe(controller.signal);
+      return response(200, { candidates: [{ content: { parts: [{ text: "ok" }] } }] });
+    });
+    await requestGeminiContent({
+      model: "gemini-test", apiKey: "secret", prompt: "Explain", maxTokens: 100,
+      temperature: 0, timeoutMs: 100, signal: controller.signal, fetchWithTimeout,
+    });
+  });
 });
