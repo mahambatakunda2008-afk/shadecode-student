@@ -736,7 +736,7 @@ internal fun NativeTimetableScreen(
 }
 
 @Composable
-internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, database: NativeDatabase, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit) {
+internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, database: NativeDatabase, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit, onOpenLearn: () -> Unit) {
     var tasks by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
     var subjectProgress by remember(session.userId) { mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()) }
     var taskTitle by remember { mutableStateOf("") }
@@ -795,6 +795,18 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                 Text(if (loading) "Syncing your academic profile…" else if (error != null) "Offline mode: using your last saved subjects." else "Your subjects and learning context are connected.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your next step", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Pick up where you left off. Your lessons and saved progress are available in Learn.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(onClick = onOpenLearn, modifier = Modifier.fillMaxWidth()) { Text("Continue learning") }
+                }
+            }
+        }
         item { NativeCortexInsightsCard(session) }
         item { NativeLearningAnalyticsCard(database, session, subjects) }
         item { NativeExamHubEntryCard(subjects, onOpenExamHub) }
