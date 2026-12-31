@@ -33,9 +33,9 @@ const modules = [
 
 function toDenoSource(source) {
   return source.replace(
-    /(from\\s+["'])(\\.{1,2}\\/[^"']+)(["'])/g,
+    /(from\s+["'])(\.{1,2}\/[^"']+)(["'])/g,
     (_match, prefix, specifier, quote) => {
-      const hasExtension = /\\.[a-z0-9]+$/i.test(specifier);
+      const hasExtension = /\.[a-z0-9]+$/i.test(specifier);
       return prefix + (hasExtension ? specifier : specifier + ".ts") + quote;
     },
   );
