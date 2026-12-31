@@ -65,6 +65,19 @@ internal class WindowsSherpaCliNarrationEngine(
      * never trusts the install manifest alone: it rechecks the signed hashes.
      */
     @Synchronized
+    /**
+     * Preferred production entry point: derive every Sherpa runtime parameter
+     * from the same authenticated release record used to verify installed assets.
+     */
+    fun refreshInstalledVoicePacks(
+        voicePackReleases: Collection<DesktopNarrationVoicePackRelease>,
+        defaultVoicePackIdsByLanguage: Map<String, String> = emptyMap(),
+    ): DesktopNarrationCapabilities = refreshInstalledVoicePacks(
+        voicePacks = voicePackReleases.mapNotNull { it.toRuntimeVoicePack() },
+        voicePackReleases = voicePackReleases,
+        defaultVoicePackIdsByLanguage = defaultVoicePackIdsByLanguage,
+    )
+
     fun refreshInstalledVoicePacks(
         voicePacks: Collection<DesktopNarrationVoicePack>,
         voicePackReleases: Collection<DesktopNarrationVoicePackRelease>,
