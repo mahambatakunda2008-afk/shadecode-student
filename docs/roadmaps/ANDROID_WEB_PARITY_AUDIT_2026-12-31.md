@@ -166,3 +166,9 @@ The cache stores only exam ID, subject label and exam date; it does not store cr
 ### Canonical study-streak display
 
 Android now reads `current_streak`, `longest_streak` and `streak_freeze_week` from the learner's own `cortex_memory` row using the authenticated Supabase REST session. It displays the same current/best streak and weekly freeze availability concepts as web. This is deliberately read-only: native does not create or mutate streak records, so canonical streak transitions remain owned by the existing learning-event pipeline. A failed read is shown as unavailable rather than inventing a zero streak. The display currently requires a connection and does not yet have an offline cache.
+
+### Recent learning, focus risk and progress sharing
+
+Android now renders up to three most recently updated unfinished lessons with saved progress from account-scoped Room records. Each row resumes the corresponding native lesson. The focus-area card reads the learner's own `topic_mastery` rows and applies the same retention-risk heuristic as `src/lib/cortex/retentionRisk.ts`: weaker mastery increases decay sensitivity, elapsed days and a bounded downward-trend penalty determine risk, and only scores at or above the existing threshold are shown. The UI explicitly labels this as a prioritisation heuristic, not an exam-performance prediction. The action opens the native Learn destination; deep-linking directly to the selected topic remains a follow-up.
+
+The dashboard also exposes a native share action that builds a text summary from currently available account-scoped dashboard data (weekly focused time, subject lesson completion and upcoming exams). This is a useful native share path, but it is not yet format parity with the web's PDF/CSV/JSON/TXT export menu. No export claims are made for metrics Android does not currently load.
