@@ -796,11 +796,18 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
 
     LaunchedEffect(session.accessToken) {
         upcomingExamsLoading = true
+        val cached = withContext(Dispatchers.IO) { store.readUpcomingExams(session.userId) }
+        if (cached.isNotEmpty()) {
+            upcomingExams = cached
+            upcomingExamsOffline = true
+        }
         try {
-            upcomingExams = withContext(Dispatchers.IO) { api.loadUpcomingExams(session) }
+            val latest = withContext(Dispatchers.IO) { api.loadUpcomingExams(session) }
+            upcomingExams = latest
+            withContext(Dispatchers.IO) { store.saveUpcomingExams(session.userId, latest) }
             upcomingExamsOffline = false
         } catch (_: Exception) {
-            upcomingExamsOffline = true
+            upcomingExamsOffline = cached.isNotEmpty()
         } finally {
             upcomingExamsLoading = false
         }
@@ -837,6 +844,13 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                             }
                         }
                     }
+                }
+                if (upcomingExamsOffline && upcomingExams.isNotEmpty()) {
+                    Text(
+                        "Offline: showing exam dates saved on this device.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 Text(
                     "Goals use saved exam dates and lesson progress. Evidence-based review and Cortex-ranked recommendations are not connected here yet.",
