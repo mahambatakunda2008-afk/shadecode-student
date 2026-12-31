@@ -33,8 +33,6 @@ internal class WindowsSherpaCliNarrationEngine(
     private val tempRoot = temporaryDirectory.toAbsolutePath().normalize()
     private val executable = runtimeRoot.resolve(EXECUTABLE_NAME)
 
-    private var declaredVoicePacks: Map<String, DesktopNarrationVoicePack> = emptyMap()
-    private var approvedReleases: Map<String, DesktopNarrationVoicePackRelease> = emptyMap()
     private val runtimeAvailable = isWindows && runtimeVerifier(runtimeRoot)
 
     private data class VoiceInventory(
@@ -102,8 +100,6 @@ internal class WindowsSherpaCliNarrationEngine(
         val installedDefaults = defaultVoicePackIdsByLanguage.filter { (languageTag, voicePackId) ->
             languageTag in supportedLanguages && voicePackId in installedIds
         }
-        declaredVoicePacks = profiles
-        approvedReleases = refreshed.mapValues { it.value.first }
         val capabilities = DesktopNarrationCapabilities(
             runtimeId = RUNTIME_ID,
             offline = runtimeAvailable,
