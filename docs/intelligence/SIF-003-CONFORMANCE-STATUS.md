@@ -12,6 +12,7 @@ The cases live under `tests/ai-core/` and are imported by both Vitest and Deno t
 |---|---|---|---|
 | Circuit breaker | Thresholds, rolling window, open/half-open probe, recovery, provider cooldown | `src/lib/ai-core/circuit-breaker.test.ts` | `supabase/functions/cortex-chat/circuit-breaker_conformance_test.ts` |
 | Provider plan | Provider order, media restrictions, remote-only mode, chain budget, hedge policy | `src/lib/ai-core/provider-plan.conformance.test.ts` | `supabase/functions/cortex-chat/provider_plan_conformance_test.ts` |
+| Provider coordinator | Ordered fallback, thrown-provider recovery, first-success stop, provider exhaustion | `src/lib/ai-core/provider-coordinator.conformance.test.ts` | `supabase/functions/cortex-chat/provider_coordinator_conformance_test.ts` |
 
 ## Commands
 
@@ -19,6 +20,7 @@ The cases live under `tests/ai-core/` and are imported by both Vitest and Deno t
 npm test -- src/lib/ai-core/circuit-breaker.test.ts src/lib/ai-core/provider-plan.conformance.test.ts
 deno test supabase/functions/cortex-chat/circuit-breaker_conformance_test.ts
 deno test supabase/functions/cortex-chat/provider_plan_conformance_test.ts
+deno test supabase/functions/cortex-chat/provider_coordinator_conformance_test.ts
 npm run check:cortex-ai-core-parity
 ```
 
@@ -34,4 +36,4 @@ npm run check:cortex-ai-core-parity
 
 ## Current status
 
-Circuit-breaker and provider-plan conformance cases are implemented and passed in both runtimes. Latest CI run: https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52932337482. Deno conformance, Edge Function checks, source parity, Node typecheck, lint, Vitest, and production build all passed.
+Circuit-breaker, provider-plan, and provider-coordinator conformance cases are implemented. The shared cases passed in Deno, and Node typecheck, lint, Vitest, and production build passed in the latest full CI run: https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52932958924.
