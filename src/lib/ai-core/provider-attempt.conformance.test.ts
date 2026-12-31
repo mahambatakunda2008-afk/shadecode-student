@@ -19,7 +19,7 @@ describe("executeProviderAttempt shared conformance cases", () => {
           recordSuccess: () => trace.push("breaker:success"),
           recordFailure: cooldownMs => trace.push(`breaker:failure:${cooldownMs ?? "default"}`),
         },
-        getTimeoutMs: () => scenario.timeoutMs ?? 50,
+        getTimeoutMs: () => ("timeoutMs" in scenario ? scenario.timeoutMs : 50),
         graceMs: 0,
         request: async timeoutMs => {
           trace.push(`request:${timeoutMs}`);
