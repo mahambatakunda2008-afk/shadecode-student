@@ -28,7 +28,7 @@ export type RecommendationShadowEvaluation = {
 };
 
 function normalize(value: string): string {
-  return value.trim().toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+  return value.trim().toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
 /**
