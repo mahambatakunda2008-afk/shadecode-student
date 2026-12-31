@@ -1,5 +1,6 @@
 package com.shadecode.student
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -99,6 +100,24 @@ class NativeRoomSyncDeliveryTest {
         )
 
         assertEquals(NativeRoomSyncDeliveryResult.ACCOUNT_CHANGED, result)
+        assertFalse(removed)
+    }
+
+    @Test
+    fun coroutineCancellationIsPropagatedInsteadOfConvertedIntoRetry() = runBlocking {
+        var removed = false
+        try {
+            deliverNativeRoomSyncItem(
+                workerAccountId = "learner-a",
+                item = queued(),
+                readActiveAccountId = { "learner-a" },
+                deliver = { throw CancellationException("worker stopped") },
+                remove = { removed = true },
+            )
+            throw AssertionError("Expected coroutine cancellation to propagate.")
+        } catch (cancelled: CancellationException) {
+            assertEquals("worker stopped", cancelled.message)
+        }
         assertFalse(removed)
     }
 
