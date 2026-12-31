@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, fix/exam-hub-subject-access, fix/library-subject-access-followup]
   pull_request:
-    branches: [main, fix/exam-hub-subject-access, feat/sif-002-portable-ai-core]
+    branches: [main, fix/exam-hub-subject-access, feat/sif-002-portable-ai-core, feat/sif-003-ai-core-conformance]
 
 jobs:
   profile_privacy_contract:
@@ -316,6 +316,9 @@ jobs:
       - name: Test Cortex provider-attempt conformance in Deno
         run: deno test supabase/functions/cortex-chat/provider_attempt_conformance_test.ts
 
+      - name: Test Cortex retry-policy conformance in Deno
+        run: deno test supabase/functions/cortex-chat/retry_conformance_test.ts
+
       - name: Test exam outbox failure acknowledgement and batch orchestration
         run: deno test supabase/functions/process-exam-outbox/failure-acknowledgement_test.ts supabase/functions/process-exam-outbox/process-batch_test.ts
 
@@ -347,7 +350,7 @@ jobs:
         run: npm ci
 
       - name: Test Cortex provider-attempt conformance in Node
-        run: npm test -- src/lib/ai-core/provider-attempt.conformance.test.ts
+        run: npm test -- src/lib/ai-core/provider-attempt.conformance.test.ts src/lib/ai-core/retry.conformance.test.ts
 
       - name: Generate brand raster assets
         run: npm run generate:brand
