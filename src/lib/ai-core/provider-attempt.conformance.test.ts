@@ -6,6 +6,8 @@ describe("executeProviderAttempt shared conformance cases", () => {
   for (const scenario of providerAttemptConformanceCases) {
     it(scenario.name, async () => {
       const trace: string[] = [];
+      const controller = new AbortController();
+      if (scenario.mode === "caller-cancel") controller.abort("caller requested cancellation");
       const result = await executeProviderAttempt({
         canAttempt: () => {
           trace.push(scenario.mode === "policy-skip" ? "policy:deny" : "policy:allow");
@@ -21,7 +23,8 @@ describe("executeProviderAttempt shared conformance cases", () => {
         },
         getTimeoutMs: () => ("timeoutMs" in scenario ? scenario.timeoutMs : 50),
         graceMs: 0,
-        request: async timeoutMs => {
+        signal: controller.signal,
+        request: async (timeoutMs, _signal) => {
           trace.push(`request:${timeoutMs}`);
           if (scenario.mode === "throw") throw new Error("provider exploded");
           if (scenario.mode === "timeout") return await new Promise<string>(() => {});
@@ -31,6 +34,7 @@ describe("executeProviderAttempt shared conformance cases", () => {
         isUsable: value => value === "answer",
         getCooldownMs: () => 900,
         onSkipped: () => trace.push("skipped"),
+        onCancelled: () => trace.push("cancelled"),
         onSuccess: (value, startedAt) => trace.push(`success:${value}:${startedAt}`),
         onFailure: (error, startedAt) => {
           const message = error instanceof Error ? error.message : String(error);
