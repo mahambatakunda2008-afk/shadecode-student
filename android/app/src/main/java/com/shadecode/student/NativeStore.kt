@@ -225,7 +225,7 @@ class NativeStore(private val context: Context) {
                     val row = rows.optJSONObject(index) ?: continue
                     val id = row.optString("id").takeIf { it.isNotBlank() } ?: continue
                     val subject = row.optString("subject").takeIf { it.isNotBlank() } ?: continue
-                    val date = row.optString("examDate").takeIf { it.matches(Regex("^\\\\d{4}-\\\\d{2}-\\\\d{2}.*$")) } ?: continue
+                    val date = row.optString("examDate").takeIf { it.length >= 10 && it.take(10).matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")) } ?: continue
                     add(NativeUpcomingExam(id, subject, date))
                 }
             }
