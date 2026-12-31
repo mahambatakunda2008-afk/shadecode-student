@@ -88,7 +88,7 @@ export default function LearningSignalsPage() {
   useEffect(() => { void load(); }, [load]);
 
   return (
-    <main className="min-h-screen bg-[var(--background)] px-4 py-7 text-[var(--foreground)] sm:px-6">
+    <div className="min-h-screen bg-[var(--background)] px-4 py-7 text-[var(--foreground)] sm:px-6">
       <div className="mx-auto max-w-3xl">
         <Link href="/insights/history" className="mb-5 inline-flex min-h-10 items-center gap-2 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
           <ArrowLeft size={16} /> Cortex insight history
@@ -167,6 +167,6 @@ export default function LearningSignalsPage() {
           </div>
         </>}
       </div>
-    </main>
+    </div>
   );
 }
