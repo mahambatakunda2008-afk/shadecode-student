@@ -97,7 +97,7 @@ internal class VoicePackCatalogueSourceTest {
             URI("https://catalogue.example.org/voices.json"),
             fixture.loader,
             cache,
-        ) { FakeConnection(it, 200, streamedLarge) }
+        ) { FakeConnection(it, 200, streamedLarge).apply { contentLength = -1L } }
         assertFailsWith<IllegalArgumentException> { streamingSource.refresh() }
         assertFalse(Files.exists(cache))
     }
