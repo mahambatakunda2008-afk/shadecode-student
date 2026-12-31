@@ -2,6 +2,7 @@ package com.shadecode.student
 
 import org.json.JSONArray
 import java.time.Instant
+import kotlin.math.roundToInt
 
 data class NativeExamPerformanceSummary(
     val averagePercentage: Int,
@@ -26,8 +27,8 @@ internal fun parseNativeExamPerformanceSummary(scores: JSONArray): NativeExamPer
     val ordered = percentages.sortedByDescending { it.first }.map { it.second }
     val recent = ordered.take(5)
     return NativeExamPerformanceSummary(
-        averagePercentage = (ordered.sum() / ordered.size).toInt(),
-        recentAveragePercentage = (recent.sum() / recent.size).toInt(),
+        averagePercentage = (ordered.sum() / ordered.size).roundToInt(),
+        recentAveragePercentage = (recent.sum() / recent.size).roundToInt(),
         examCount = ordered.size,
     )
 }
