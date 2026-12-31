@@ -6,6 +6,7 @@ export interface CloudflareAiRequestOptions {
   prompt: string;
   maxTokens: number;
   timeoutMs: number;
+  signal?: AbortSignal;
   fetchWithTimeout: (url: string, request: RequestInit, timeoutMs: number) => Promise<Response>;
   parseRetryAfterMs?: (value: string | null) => number | undefined;
 }
@@ -26,6 +27,7 @@ async function cloudflareErrorMessage(response: Response): Promise<string> {
 export async function requestCloudflareAi(options: CloudflareAiRequestOptions): Promise<string | null> {
   const response = await options.fetchWithTimeout(options.url, {
     method: "POST",
+    signal: options.signal,
     headers: { Authorization: `Bearer ${options.apiToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       messages: [{ role: "user", content: options.prompt }],
