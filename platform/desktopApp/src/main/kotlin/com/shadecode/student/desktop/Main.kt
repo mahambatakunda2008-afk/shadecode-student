@@ -53,6 +53,7 @@ private data class DesktopAppServices(
     val nativeExamApi: DesktopNativeExamApi?,
     val examAttemptStore: DesktopExamAttemptStore,
     val narrationEngine: DesktopNarrationEngine,
+    val narrationCatalogueSource: VoicePackCatalogueSource,
 )
 
 fun main() = application {
@@ -110,6 +111,13 @@ fun main() = application {
         voicePackReleases = emptyList(),
         isWindows = isWindows,
     )
+    val narrationCatalogueSource = VoicePackCatalogueSource(
+        endpoint = null,
+        loader = SignedVoicePackCatalogueLoader(
+            VoicePackCatalogueSignatureVerifier(emptyList()),
+        ),
+        cacheFile = dataDirectory.resolve("voice-catalogue").resolve("catalogue.json"),
+    )
     val services = DesktopAppServices(
         localLearningStore = localStore,
         studyPlanStore = studyPlanStore,
@@ -124,6 +132,7 @@ fun main() = application {
         nativeExamApi = nativeExamApi,
         examAttemptStore = examAttemptStore,
         narrationEngine = narrationEngine,
+        narrationCatalogueSource = narrationCatalogueSource,
     )
     Window(onCloseRequest = ::exitApplication, title = "Shadecode Student") {
         MaterialTheme {
@@ -248,7 +257,7 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
         }
 
         item {
-            DesktopNarrationSettings(services.narrationEngine)
+            DesktopNarrationSettings(services.narrationEngine, services.narrationCatalogueSource)
             HorizontalDivider()
         }
 
