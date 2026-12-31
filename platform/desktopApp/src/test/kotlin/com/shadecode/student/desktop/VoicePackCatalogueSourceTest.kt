@@ -124,7 +124,7 @@ internal class VoicePackCatalogueSourceTest {
     private fun signedEmptyCatalogue(): Fixture {
         val pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
         val payload = JSONObject()
-            .put("schemaVersion", 1)
+            .put("schemaVersion", 2)
             .put("releases", JSONArray())
             .toString().toByteArray(Charsets.UTF_8)
         val signature = Signature.getInstance("Ed25519").run {
