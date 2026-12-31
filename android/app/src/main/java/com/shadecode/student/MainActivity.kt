@@ -748,6 +748,9 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     var streakSummary by remember(session.userId) { mutableStateOf<NativeStreakSummary?>(null) }
     var streakLoading by remember(session.userId) { mutableStateOf(true) }
     var streakUnavailable by remember(session.userId) { mutableStateOf(false) }
+    var retentionRiskTopics by remember(session.userId) { mutableStateOf<List<NativeRetentionRiskTopic>>(emptyList()) }
+    var retentionRiskLoading by remember(session.userId) { mutableStateOf(true) }
+    var retentionRiskUnavailable by remember(session.userId) { mutableStateOf(false) }
     var weeklyGoal by remember(session.userId) { mutableStateOf<NativeWeeklyGoalSummary?>(null) }
     var weeklyGoalLoading by remember(session.userId) { mutableStateOf(true) }
     var weeklyGoalSaving by remember(session.userId) { mutableStateOf(false) }
@@ -821,6 +824,18 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
             weeklyGoalError = e.message ?: "Weekly goal could not load."
         } finally {
             weeklyGoalLoading = false
+        }
+    }
+
+    LaunchedEffect(session.accessToken) {
+        retentionRiskLoading = true
+        retentionRiskUnavailable = false
+        try {
+            retentionRiskTopics = withContext(Dispatchers.IO) { api.loadRetentionRiskTopics(session) }
+        } catch (_: Exception) {
+            retentionRiskUnavailable = true
+        } finally {
+            retentionRiskLoading = false
         }
     }
 
@@ -1056,6 +1071,45 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                             TextButton(onClick = { onResumeLesson(lesson) }) { Text("Resume") }
                         }
                     }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Focus area", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Topics ranked by assessed mastery, time since review and downward trend.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    when {
+                        retentionRiskLoading -> Text("Checking assessed topics…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        retentionRiskUnavailable -> Text("Topic risk could not sync. No score has been guessed.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        retentionRiskTopics.isEmpty() -> Text("No assessed topics currently cross the retention-risk threshold.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else -> retentionRiskTopics.forEach { topic ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(topic.topic, fontWeight = FontWeight.SemiBold)
+                                        Text(topic.subject, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Text("${topic.riskScore}/100 risk", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                                }
+                                Text(
+                                    "${topic.masteryScore}% mastery · last reviewed ${topic.daysSinceReview} day${if (topic.daysSinceReview == 1) "" else "s"} ago",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                OutlinedButton(onClick = onOpenLearn, modifier = Modifier.fillMaxWidth()) { Text("Open Learn to review") }
+                            }
+                        }
+                    }
+                    Text(
+                        "Risk is a prioritisation heuristic, not a prediction of exam performance.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                 }
             }
         }
