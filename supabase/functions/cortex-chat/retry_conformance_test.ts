@@ -1,6 +1,12 @@
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
-import { runWithRetry } from "./_shared/ai-core/retry.ts";
+import { parseRetryAfterMs, runWithRetry } from "./_shared/ai-core/retry.ts";
 import { makeRetryScenarioError, retryConformanceCases } from "../../../tests/ai-core/retry-cases.ts";
+
+Deno.test("Retry-After parser supports delta-seconds and HTTP dates", () => {
+  assertEquals(parseRetryAfterMs("1.5", 1000), 1500);
+  assertEquals(parseRetryAfterMs("Thu, 01 Jan 1970 00:00:03 GMT", 1000), 2000);
+  assertEquals(parseRetryAfterMs("invalid", 1000), undefined);
+});
 
 Deno.test("Cortex retry policy matches shared conformance scenarios", async (t) => {
   for (const scenario of retryConformanceCases) {
