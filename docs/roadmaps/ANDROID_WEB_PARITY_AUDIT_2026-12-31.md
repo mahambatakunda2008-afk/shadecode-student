@@ -146,7 +146,7 @@ A feature is **parity complete** only when:
 ## Immediate next work
 
 1. Keep Android emulator, Android packaging and CI green on the current PR head, including the new progress-export serializer tests; do not infer success from an earlier commit.
-2. Complete runtime coverage for export sharing and direct weak-topic navigation, then add the resulting evidence to this register.
+2. Export sharing now has an Android instrumentation test that exercises all four formats through the real FileProvider/content-resolver path. Run it on the emulator and add the result here. Direct weak-topic navigation still needs a dedicated end-to-end navigation test.
 3. Connect evidence-backed review suggestions and Cortex recommendations through the authenticated student-context contract after the canonical Cloudflare app origin is supplied by deployment configuration; do not hardcode a guessed hostname.
 4. Continue parity across Dashboard → Courses/subjects → Learn → Exam Hub/Exam Sim → Tasks/Focus → Progress, recording test evidence and commit SHAs.
 
@@ -172,3 +172,8 @@ Android now reads `current_streak`, `longest_streak` and `streak_freeze_week` fr
 Android now renders up to three most recently updated unfinished lessons with saved progress from account-scoped Room records. Each row resumes the corresponding native lesson. The focus-area card reads the learner's own `topic_mastery` rows and applies the same retention-risk heuristic as `src/lib/cortex/retentionRisk.ts`: weaker mastery increases decay sensitivity, elapsed days and a bounded downward-trend penalty determine risk, and only scores at or above the existing threshold are shown. The UI explicitly labels this as a prioritisation heuristic, not an exam-performance prediction. The action opens the native Learn destination; deep-linking directly to the selected topic remains a follow-up.
 
 The dashboard now offers native TXT, CSV, JSON and PDF exports using currently available account-scoped data (weekly focused time, subject lesson completion and upcoming exams). Files are generated in app cache and shared through the existing FileProvider with read-only URI grants. The native focus-area action passes the selected subject and topic into Learn; Learn selects the matching subject, opens a matching saved lesson when available, or pre-fills the requested topic for native Cortex lesson generation when no saved lesson matches. Both flows still need emulator/device runtime verification.
+
+
+### Export sharing instrumentation coverage
+
+Added `NativeProgressExporterInstrumentedTest` under `android/app/src/androidTest`. It creates TXT, CSV, JSON and PDF exports through the production share-intent path, checks the ACTION_SEND metadata and read-URI grant, opens each FileProvider URI through the app ContentResolver, and verifies non-empty format-specific content (including the PDF signature). This is stronger than serializer unit tests or app launch alone. It is **not yet verified** until the connected emulator instrumentation task passes on the current commit.
