@@ -142,3 +142,10 @@ A new JVM unit test suite, `NativeRoomSyncDeliveryTest`, covers success ordering
 
 Implementation commits: `0dad2c0`, `611a0d0`, and `a918151`. CI for head `a918151a206359fa04a3bfb769f9f20072c073e5` was still running when this note was written. These are deterministic boundary tests using injected callbacks, **not** a live Supabase/network integration test. Successful remote delivery, server-side persistence, WorkManager scheduling/retry behavior, and process-death/reconnect behavior remain unverified.
 
+
+
+### Credential-refresh race guard
+
+A follow-up review found that the sync worker refreshed credentials from a session snapshot and then wrote the refreshed session unconditionally. A concurrent sign-in or token refresh could therefore be overwritten by stale credentials from the worker. Both the ordinary pending-operation path and the Room sync path now call `NativeStore.saveSessionIfUnchanged`, which atomically compares the active account ID and refresh token before saving. If another session update has won, the worker stops without using or persisting the stale result.
+
+The existing instrumentation test `NativePracticePersistenceTest.refreshedCredentialsOnlyReplaceTheExactSessionThatRequestedRefresh` verifies successful compare-and-save, rejection after a newer refresh token is stored, and rejection after an account switch. Implementation commit: `dc6d14ceff62f3ecdd121cb0aa4fd5da6d9c8198`. CI for this new head has not yet completed at the time of this update.
