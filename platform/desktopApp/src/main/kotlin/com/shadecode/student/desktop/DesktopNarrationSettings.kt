@@ -2,11 +2,14 @@ package com.shadecode.student.desktop
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -105,6 +109,90 @@ internal fun desktopNarrationSettingsStatus(
     )
 }
 
+internal fun voicePackLicenceReviewCanBeAcknowledged(
+    modelLicenceAccepted: Boolean,
+    datasetLicenceAccepted: Boolean,
+): Boolean = modelLicenceAccepted && datasetLicenceAccepted
+
+@Composable
+private fun VoicePackLicenceReview(release: DesktopNarrationVoicePackRelease) {
+    val uriHandler = LocalUriHandler.current
+    var modelAccepted by remember(release.id, release.version) { mutableStateOf(false) }
+    var datasetAccepted by remember(release.id, release.version) { mutableStateOf(false) }
+    var acknowledged by remember(release.id, release.version) { mutableStateOf(false) }
+    val canAcknowledge = voicePackLicenceReviewCanBeAcknowledged(modelAccepted, datasetAccepted)
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("Licence and provenance review", style = MaterialTheme.typography.titleSmall)
+        Text("Model licence: ${release.licenceName}", style = MaterialTheme.typography.bodySmall)
+        Text(release.licenceSummary, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { runCatching { uriHandler.openUri(release.licenceUrl) } }) {
+            Text("Open model licence")
+        }
+        Text("Training dataset: ${release.datasetName}", style = MaterialTheme.typography.bodySmall)
+        Text("Dataset licence: ${release.datasetLicenceName}", style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { runCatching { uriHandler.openUri(release.datasetLicenceUrl) } }) {
+            Text("Open dataset licence")
+        }
+        TextButton(onClick = { runCatching { uriHandler.openUri(release.datasetProvenanceUrl) } }) {
+            Text("Open dataset provenance")
+        }
+        Text(
+            "Redistribution: ${if (release.redistributionAllowed) "permitted in catalogue metadata" else "not permitted"}. " +
+                "Commercial use: ${if (release.commercialUseAllowed) "permitted in catalogue metadata" else "not permitted"}.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text("Required attribution: ${release.attributionText.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+
+        Row {
+            Checkbox(
+                checked = modelAccepted,
+                onCheckedChange = {
+                    modelAccepted = it
+                    acknowledged = false
+                },
+            )
+            Text(
+                "I have read the model licence and understand its stated terms.",
+                modifier = Modifier.padding(top = 12.dp),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Row {
+            Checkbox(
+                checked = datasetAccepted,
+                onCheckedChange = {
+                    datasetAccepted = it
+                    acknowledged = false
+                },
+            )
+            Text(
+                "I have read the dataset licence and provenance information.",
+                modifier = Modifier.padding(top = 12.dp),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        OutlinedButton(
+            onClick = { acknowledged = true },
+            enabled = canAcknowledge && !acknowledged,
+        ) {
+            Text(if (acknowledged) "Review acknowledged for this session" else "Acknowledge licence review")
+        }
+        Text(
+            if (acknowledged) {
+                "Your review acknowledgement is temporary and is not saved as installation consent. No voice files have been downloaded."
+            } else {
+                "Both separate acknowledgements are required. This review does not grant rights, replace legal review or enable installation."
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+    }
+}
+
 @Composable
 internal fun DesktopNarrationSettings(
     engine: DesktopNarrationEngine,
@@ -188,9 +276,8 @@ internal fun DesktopNarrationSettings(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("${release.id} · ${release.version}", style = MaterialTheme.typography.bodyMedium)
                 Text("Language: ${release.languageTag}", style = MaterialTheme.typography.bodySmall)
-                Text("Model licence: ${release.licenceName}", style = MaterialTheme.typography.bodySmall)
-                Text(release.licenceSummary, style = MaterialTheme.typography.bodySmall)
-                Text("Dataset: ${release.datasetName} · ${release.datasetLicenceName}", style = MaterialTheme.typography.bodySmall)
+                Text("Format: ${release.modelFormat}", style = MaterialTheme.typography.bodySmall)
+                VoicePackLicenceReview(release)
             }
         }
         catalogue?.blockedReleases()?.forEach { (identity, blockers) ->
@@ -210,7 +297,7 @@ internal fun DesktopNarrationSettings(
             Text("Voice installation unavailable")
         }
         Text(
-            "Catalogue entries are metadata only. Installation stays disabled until a production trust key, approved release, asset redistribution review and explicit model-licence consent flow are shipped.",
+            "Licence review is informational only. Installation stays disabled until production trust, legal approval, approved voice assets and a separately reviewed consent-and-installation flow are shipped.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.secondary,
         )
