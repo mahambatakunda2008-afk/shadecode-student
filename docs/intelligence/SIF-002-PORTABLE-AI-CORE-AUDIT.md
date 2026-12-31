@@ -85,13 +85,14 @@ A full-content comparison of the five previously differing modules on this branc
 
 The repository now contains:
 
-- `scripts/check-cortex-ai-core-parity.mjs`: explicit manifest of the 15 shared modules; compares Node and Deno source after normalising only relative-import `.ts` suffixes.
-- `npm run check:cortex-ai-core-parity`: local command for the check.
-- CI step in `.github/workflows/ci.yml`: runs the parity check on the normal verification job.
+- `scripts/sync-cortex-ai-core.mjs`: explicit 15-module manifest. It generates the Deno mirror from `src/lib/ai-core`, adding the explicit relative-import `.ts` extensions required by Deno.
+- `npm run sync:cortex-ai-core`: regenerate the Deno mirror after changing the canonical Node source.
+- `npm run check:cortex-ai-core-parity`: verify that every tracked Deno mirror exactly matches generated output.
+- CI step in `.github/workflows/ci.yml`: runs the generation check on the normal verification job.
 
-The check is intentionally strict: changes to implementation bodies, module omissions, or missing mirror files fail. The Deno mirror remains in place because Deno needs explicit TypeScript import extensions and the current Node/Next configuration uses bundler resolution with the Supabase function tree excluded from TypeScript compilation. This avoids changing runtime resolution or introducing a workspace migration in this safety milestone.
+The Node source is now the declared source of truth; Deno files are generated compatibility output, not independently maintained implementations. The check is intentionally strict: implementation differences, module omissions, and missing mirror files fail. This retains Deno's explicit TypeScript import extensions without changing runtime resolution or introducing a workspace migration.
 
-**Open work:** the physical source duplication has not yet been removed. This PR establishes a regression gate first; a later step can consolidate or generate the Deno mirror once the parity check is green and the runtime compatibility path is proven.
+**Open work:** the generator and exact-output check are committed, but this new check still needs a green CI run before the generated-source workflow can be called verified.
 
 **Validation state:** CI has started for draft PR #783. At the time of this update, the main verification job is still running; no passing result is claimed.
 
