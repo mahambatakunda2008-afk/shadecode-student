@@ -195,3 +195,13 @@ Added `StudentBottomNavigationTest` under `android/app/src/androidTest` with Com
 These tests are **added but not yet verified on an emulator**. The existing Android packaging workflow compiles instrumentation tests but does not execute them; the Android emulator smoke workflow does execute `:app:connectedDebugAndroidTest`. Do not mark this coverage as passed until that workflow reports success on the current branch head.
 
 The dedicated weak-topic Dashboard → Learn end-to-end test remains separate and outstanding. The new navigation tests verify the bottom navigation and More-sheet callback wiring, not the dashboard's data-driven topic selection or lesson resume path.
+
+
+## Exam performance parity (added 2027-01-01)
+
+- Android now reads the signed-in user's `cortex_memory.exam_scores` array, the same canonical source used by the web `PerformanceService`.
+- The native dashboard displays the overall percentage average, the average of the five most recent saved results, and the number of results.
+- Legacy score-only entries remain supported using the web service's backward-compatible percentage interpretation.
+- Empty history and sync failure have separate honest UI states; no synthetic zero score is shown.
+- Parser tests cover empty history, chronological recent-five aggregation, legacy entries, and malformed rows.
+- CI and emulator verification for this addition are pending. Do not mark this parity item verified until the new workflow runs pass.
