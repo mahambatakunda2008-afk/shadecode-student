@@ -34,7 +34,22 @@ internal data class DesktopNarrationVoicePackRelease(
     val redistributionAllowed: Boolean,
     val commercialUseAllowed: Boolean,
     val approvedForProduction: Boolean,
+    /** Sherpa-specific runtime settings authenticated by the same catalogue signature. */
+    val runtimeProfile: DesktopNarrationVoicePackRuntimeProfile? = null,
 ) {
+    fun toRuntimeVoicePack(): DesktopNarrationVoicePack? = runtimeProfile?.let { profile ->
+        if (modelFormat != "vits") return@let null
+        DesktopNarrationVoicePack(
+            id = id,
+            languageTag = languageTag,
+            modelFileName = profile.modelFileName,
+            tokensFileName = profile.tokensFileName,
+            lexiconFileName = profile.lexiconFileName,
+            sampleRateHz = profile.sampleRateHz,
+            speakerId = profile.speakerId,
+        )
+    }
+
     /** Human-readable blockers; an empty list means the record passes policy validation. */
     fun productionBlockers(): List<String> = buildList {
         if (!id.matches(VOICE_PACK_ID)) add("Voice-pack ID is invalid.")
