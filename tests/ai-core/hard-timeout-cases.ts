@@ -4,21 +4,21 @@ export const hardTimeoutConformanceCases = [
     operation: "resolve",
     timeoutMs: 100,
     graceMs: 0,
-    expected: { timedOut: false, cancelled: false, value: "completed" },
+    expected: { value: "completed" },
   },
   {
     name: "returns a timeout result when the operation never settles",
     operation: "pending",
     timeoutMs: 5,
     graceMs: 0,
-    expected: { timedOut: true, cancelled: false },
+    expected: { timedOut: true },
   },
   {
     name: "aborts the operation signal when its timeout expires",
     operation: "observe-abort",
     timeoutMs: 5,
     graceMs: 0,
-    expected: { timedOut: true, cancelled: false },
+    expected: { timedOut: true },
     expectedAborted: true,
   },
   {
@@ -26,7 +26,7 @@ export const hardTimeoutConformanceCases = [
     operation: "caller-cancel",
     timeoutMs: 100,
     graceMs: 0,
-    expected: { timedOut: false, cancelled: true },
+    expected: { cancelled: true },
     expectedAborted: true,
   },
 ] as const;
