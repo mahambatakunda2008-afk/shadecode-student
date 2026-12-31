@@ -172,3 +172,8 @@ The Windows narration path now includes the signed catalogue verifier/loader, pr
 ### Voice-pack installer concurrency checkpoint (2026-12-31)
 
 The voice-pack installer serializes operations for the same pack ID across manager instances and validates an exact package shape: three expected assets plus the manifest, with no extra manifest keys. Regression tests cover concurrent install attempts and unexpected files. No build or test pass is claimed for this source checkpoint; current-head CI and Windows acceptance remain pending.
+
+
+### Authenticated voice-pack asset descriptors (2026-12-31)
+
+Signed catalogue releases now include the HTTPS URL and exact byte length for each model, tokens and lexicon asset. The installer requires transport locations to match those authenticated URLs and verifies exact signed byte lengths plus SHA-256 before activation. This closes the unsigned-download-location gap. Regression tests cover URL override and size mismatch rejection. No production endpoint, signing key or voice pack is configured; current-head build/test validation remains pending.
