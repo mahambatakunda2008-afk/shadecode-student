@@ -505,6 +505,19 @@ class NativeApi {
         return NativeStreakSummary(current, longest, freezeWeek != currentWeek)
     }
 
+    /** Read the same canonical exam score history used by the web performance dashboard. */
+    fun loadExamPerformanceSummary(session: NativeSession): NativeExamPerformanceSummary {
+        val rows = JSONArray(
+            request(
+                "GET",
+                "/rest/v1/cortex_memory?select=exam_scores&user_id=eq.${session.userId}&limit=1",
+                accessToken = session.accessToken,
+            )
+        )
+        val scores = rows.optJSONObject(0)?.optJSONArray("exam_scores") ?: JSONArray()
+        return parseNativeExamPerformanceSummary(scores)
+    }
+
     fun loadUpcomingExams(session: NativeSession): List<NativeUpcomingExam> {
         val today = java.time.LocalDate.now(java.time.ZoneId.systemDefault()).toString()
         val rows = JSONArray(
