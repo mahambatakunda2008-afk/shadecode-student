@@ -58,7 +58,7 @@ internal object NativeProgressExporter {
         data.upcomingExams.forEach { appendLine("${it.subject}: ${it.examDate}") }
     }
 
-    private fun csv(value: String): String = "\\"${value.replace("\\"", "\\"\\"")}\\""
+    private fun csv(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
     private fun asCsv(data: NativeProgressExportData): String = buildString {
         appendLine("section,item,value")
         appendLine("learner,${csv(data.learner)},")
