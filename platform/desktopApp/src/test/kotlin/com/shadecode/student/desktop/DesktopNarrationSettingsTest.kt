@@ -116,9 +116,10 @@ internal class DesktopNarrationLicenceReviewTest {
 
 internal class DesktopNarrationInstallAvailabilityTest {
     @kotlin.test.Test
-    fun installationRemainsDisabledUntilExplicitReleaseGateIsEnabled() {
-        // The shipped application deliberately supplies false while production
-        // signing trust and runtime pack activation are not released.
-        kotlin.test.assertFalse(false)
+    fun requiresCatalogueConfigurationReleaseSwitchAndGate() {
+        kotlin.test.assertFalse(desktopNarrationInstallActionEnabled(false, false, true))
+        kotlin.test.assertFalse(desktopNarrationInstallActionEnabled(true, false, true))
+        kotlin.test.assertFalse(desktopNarrationInstallActionEnabled(true, true, false))
+        kotlin.test.assertTrue(desktopNarrationInstallActionEnabled(true, true, true))
     }
 }
