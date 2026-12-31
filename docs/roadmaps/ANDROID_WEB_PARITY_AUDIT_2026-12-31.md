@@ -1,0 +1,115 @@
+# ShadeCode Student: Android ↔ Web parity audit
+
+**Audit date:** 2026-12-31  
+**Baseline:** `main` at `0a18daf23c1eae16d1ca6d095895481d016c9eab`  
+**Status:** Source inspection only. No runtime or device test is implied.
+
+## Product requirement
+
+ShadeCode Student is one product across web and Android. Core capabilities, terminology, learner profile, curriculum semantics, workflows and information architecture must match. Android should use native Compose UI and platform capabilities; parity does not mean embedding the website in a WebView or forcing identical pixel layouts.
+
+The web application is the current reference for the learner-facing information architecture. A route's existence is not proof that the feature is complete or production-ready. Before parity is claimed, each capability must be checked for actual behavior, data contract, permissions, offline behavior and tests on both clients.
+
+## Evidence inspected
+
+- `src/lib/navigation.ts`: experience-aware web navigation groups and route definitions.
+- `src/components/layout/Sidebar.tsx`: desktop navigation, profile/XP/streak context, role-dependent school/learner finance links and task/exam badges.
+- `src/components/layout/BottomNav.tsx`: experience-aware mobile primary navigation and a “More” sheet containing the remaining destinations.
+- `src/app/(app)/layout.tsx`: authenticated app shell, learner/admin shell selection, offline status/warmup, learning-event sync, evidence recorder, experience guard/context, Cortex command bar, feedback and achievement UI.
+- `android/.../StudentBottomNavigation.kt`: fixed six-item native navigation.
+- `android/.../StudentDestinationHost.kt`: native destination routing and app-level scaffold.
+- `android/README.md`: native architecture and documented capability limitations.
+- `docs/roadmaps/SUBJECT_PERSONALIZATION_AND_ANDROID_RELEASE_REGISTER_2026-10-27.md`: existing parity and release requirements.
+
+## Confirmed mismatch: navigation and shell
+
+| Area | Web reference | Android source observed | Finding |
+|---|---|---|---|
+| Mobile primary navigation | Changes by academic experience. School: Home, Courses, Comp Lab, Exam Sim, More. | Fixed Home, Learn, Practice, Extract, Profile, Plan. | **P0 mismatch** |
+| Secondary destinations | Experience-filtered “More” sheet with the same route catalogue as desktop sidebar. | No equivalent general destination browser in the inspected scaffold. Several destinations are hard-coded as header actions or transient Boolean overlays. | **P0 mismatch** |
+| Desktop navigation model | Grouped sidebar: Study, Comp Lab, Practice, Connect, Tools, Progress (school experience), plus role-gated finance links. | Compact top bar with Cortex, Fees, messages and notifications; fixed bottom tabs. | **P1 mismatch** |
+| Learner context | Sidebar profile card, study-stage terminology, streak and XP progress. | Profile screen exists; no equivalent persistent learner-context navigation card is evidenced in the inspected shell. | **P1 mismatch** |
+| Badges | Shared nav badge hook for tasks and assessments. | Notification unread badge is in top bar; equivalent task/exam nav badges not evidenced. | **P1 mismatch** |
+| App-wide shell | Offline status/warmup, lesson evidence recorder, experience guard/context, Cortex command bar, achievement toast, feedback widget. | Native scaffold, speech FAB, notification loading and feature-specific screens. | **P1 parity review** |
+
+## Native capability inventory from source
+
+The inspected native host directly renders:
+- Dashboard
+- Learn
+- Practice/focus
+- Snap & Extract
+- Profile
+- Timetable
+- Tasks
+- Exam Hub / past papers
+- Exam Simulation
+- Virtual Lab
+- Cortex Chat
+- Notifications
+- Announcements
+- School messages
+- My School Finance
+- Shadecode Speech dialog
+
+The Android README explicitly records limitations in Snap & Extract: graph/diagram understanding, offline translation, audio/video transcription and pixel-level image redaction are not yet supported. These are capability gaps, not merely styling differences.
+
+## Web navigation inventory
+
+The web school experience declares these destinations in `src/lib/navigation.ts`:
+- Home, Focus, Tasks, Assessments, Past Papers, Exam Sim, Cortex Verify
+- Learn, Tutorials, Comp Lab, Courses, Projects
+- StudySpace, Timetable, Study Plan, Progress, Leaderboard, Insights
+- Study Session, Achievements, Share, WhatsApp, Virtual Lab, Biology Practical
+- Settings
+
+The actual available groups are filtered by learner experience, allowed routes and subject metadata. Do not show every destination to every learner. Also preserve role-gated School Administration, School Finance and My School Fees links.
+
+## Priority implementation sequence
+
+### P0. One shared navigation contract
+- Define a native destination catalogue keyed by stable route IDs, not integer positions.
+- Derive visible destinations from the learner's stage/experience and selected subjects using semantics aligned with web `getExperienceNavGroups`.
+- Implement a native “More” destination sheet and experience-appropriate primary navigation.
+- Ensure notification/deep-link routes resolve to the same destination IDs.
+- Keep native-only features discoverable without displacing shared core destinations.
+- Do not expose destinations whose native screen is not implemented; mark them as unavailable/in development in the parity register rather than routing to a misleading screen.
+
+### P1. Close the core learner workflow gaps
+- Compare Dashboard, Learn, Courses/subject management, Exam Hub, Exam Sim, Tasks, Focus, Timetable, Cortex and Profile field-by-field.
+- Use the same learner identity, subject IDs, study stage, curriculum/qualification and progress semantics.
+- Add missing native screens only after the corresponding web workflow and data contract are understood.
+- Preserve native offline-first behavior and show clear online/offline capability states.
+
+### P1. Shell parity
+- Bring persistent learner context, notification/task/exam badges, offline/sync state, achievements and feedback affordances into the native shell where appropriate.
+- Keep native back behavior, accessibility, compact-screen ergonomics and Android system navigation correct.
+
+### P2. Full destination parity
+- Audit and implement Comp Lab, Projects, StudySpace, Study Plan, Analytics/Progress, Leaderboard, Insights, Achievements, Share, WhatsApp, Settings and Cortex Verify.
+- Check role-gated school administration/finance separately; do not leak staff-only destinations to learners.
+- Keep native-only capabilities (for example device OCR, local model management and speech) as additions, not substitutes for web capabilities.
+
+## Acceptance gate
+
+A feature is **parity complete** only when:
+1. It is available to the same eligible learner cohort on both clients.
+2. It uses the same canonical profile, subject, curriculum and learning-event semantics.
+3. Core create/read/update/delete or learning flows behave consistently.
+4. Loading, empty, error, offline and recovery states are handled.
+5. Permissions and account isolation are equivalent.
+6. Automated tests pass and Android build/CI passes.
+7. Real-device smoke tests cover the user journey before a release claim.
+
+## Immediate next work
+
+1. Replace the fixed six-tab navigation with an experience-aware native navigation contract and a “More” sheet.
+2. Map every web destination to a native screen, deep-link route, explicit not-yet-implemented state, or intentional role restriction.
+3. Start parity implementation with the school learner path: Dashboard → Courses/subjects → Learn → Exam Hub/Exam Sim → Tasks/Focus → Progress.
+4. Update this register with file paths, test evidence and commit SHAs as work lands.
+
+## Explicit non-claims
+
+- This audit does not assert that every listed web route is complete.
+- This audit does not assert that every native screen has been runtime-tested.
+- This audit does not claim a production deployment, Android release or real-device acceptance.
