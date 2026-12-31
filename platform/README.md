@@ -167,3 +167,8 @@ The native lesson reader now includes a per-section narration control connected 
 ### Windows narration progress checkpoint (2026-12-30)
 
 The Windows narration path now includes the signed catalogue verifier/loader, production-eligibility filtering, bounded HTTPS voice-pack installation, versioned pack discovery in the Sherpa engine, local PCM playback, and lesson-reader controls. The app still has no production catalogue endpoint, production trust key or approved production voice pack, so voice downloads and playback remain unavailable in the shipped configuration. The latest installer hardening checks the voice-pack root for symlinks before creating child paths and validates the install manifest as well as asset hashes. Current-head CI/build/test validation is pending; no pass is claimed. See [the narration runtime contract](WINDOWS_NARRATION_RUNTIME.md).
+
+
+### Voice-pack installer concurrency checkpoint (2026-12-31)
+
+The voice-pack installer serializes operations for the same pack ID across manager instances and validates an exact package shape: three expected assets plus the manifest, with no extra manifest keys. Regression tests cover concurrent install attempts and unexpected files. No build or test pass is claimed for this source checkpoint; current-head CI and Windows acceptance remain pending.
