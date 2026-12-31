@@ -183,3 +183,15 @@ The dashboard now offers native TXT, CSV, JSON and PDF exports using currently a
 ### Export sharing instrumentation coverage
 
 Added `NativeProgressExporterInstrumentedTest` under `android/app/src/androidTest`. It creates TXT, CSV, JSON and PDF exports through the production share-intent path, checks the ACTION_SEND metadata and read-URI grant, opens each FileProvider URI through the app ContentResolver, and verifies non-empty format-specific content (including the PDF signature). This is stronger than serializer unit tests or app launch alone. The test passed as part of Android emulator workflow #926 on commit `b2f300114b4d09239f1959202633248492ae6501`.
+
+
+### Native navigation instrumentation coverage (added 2027-01-01)
+
+Added `StudentBottomNavigationTest` under `android/app/src/androidTest` with Compose UI test dependencies. It exercises three real composable interactions:
+- Learn invokes the native destination-selection callback with destination index 1.
+- More opens the sheet and selecting Tasks invokes the `tasks` destination callback.
+- Exam Sim invokes its dedicated native action.
+
+These tests are **added but not yet verified on an emulator**. The existing Android packaging workflow compiles instrumentation tests but does not execute them; the Android emulator smoke workflow does execute `:app:connectedDebugAndroidTest`. Do not mark this coverage as passed until that workflow reports success on the current branch head.
+
+The dedicated weak-topic Dashboard → Learn end-to-end test remains separate and outstanding. The new navigation tests verify the bottom navigation and More-sheet callback wiring, not the dashboard's data-driven topic selection or lesson resume path.
