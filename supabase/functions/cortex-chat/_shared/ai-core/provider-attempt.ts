@@ -11,19 +11,18 @@ export interface ProviderAttemptInput<T> {
   breaker: ProviderAttemptBreaker;
   getTimeoutMs: () => number;
   graceMs?: number;
-  request: (timeoutMs: number) => Promise<T | null>;
+  request: (timeoutMs: number, signal: AbortSignal) => Promise<T | null>;
   isUsable: (value: T) => boolean;
+  signal?: AbortSignal;
   getCooldownMs?: (error: unknown) => number | undefined;
   onSkipped?: () => void;
+  onCancelled?: () => void;
   onSuccess?: (value: T, startedAt: number) => void;
   onFailure?: (error: unknown, startedAt: number) => void;
   now?: () => number;
 }
 
-/**
- * Executes one bounded provider attempt without depending on an app runtime.
- * The caller supplies transport, breaker, timing policy and observability hooks.
- */
+/** Executes one bounded provider attempt with transport-visible cancellation. */
 export async function executeProviderAttempt<T>(
   input: ProviderAttemptInput<T>,
 ): Promise<T | null> {
@@ -39,10 +38,15 @@ export async function executeProviderAttempt<T>(
 
   try {
     const attempt = await runWithHardTimeout(
-      () => input.request(timeoutMs),
+      signal => input.request(timeoutMs, signal),
       timeoutMs,
       input.graceMs ?? 250,
+      input.signal,
     );
+    if (attempt.cancelled) {
+      input.onCancelled?.();
+      return null;
+    }
     if (attempt.timedOut) {
       const error = new Error(`Hard timeout: provider did not respond within its ${timeoutMs}ms budget`);
       input.breaker.recordFailure();
