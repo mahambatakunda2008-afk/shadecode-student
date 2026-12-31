@@ -1393,6 +1393,10 @@ internal fun LearnNativeScreen(
         }
     }
     LaunchedEffect(subjects) { if (selectedSubjectId == null || subjects.none { it.id == selectedSubjectId }) selectedSubjectId = subjects.firstOrNull()?.id }
+    LaunchedEffect(topicRequest, subjects) {
+        val requestedSubject = topicRequest?.first ?: return@LaunchedEffect
+        subjects.firstOrNull { it.name.equals(requestedSubject, true) }?.let { selectedSubjectId = it.id }
+    }
     LaunchedEffect(selectedSubjectId, topicRequest) {
         val subjectId = selectedSubjectId ?: return@LaunchedEffect
         lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }; refreshing = true
