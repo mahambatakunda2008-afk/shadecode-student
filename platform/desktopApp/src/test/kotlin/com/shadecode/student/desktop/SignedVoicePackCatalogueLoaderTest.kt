@@ -17,7 +17,7 @@ internal class SignedVoicePackCatalogueLoaderTest {
         val eligible = releaseJson("english-zw", "en-ZW", true)
         val blocked = releaseJson("shona-zw", "sn-ZW", false)
         val payload = JSONObject()
-            .put("schemaVersion", 1)
+            .put("schemaVersion", 2)
             .put("releases", JSONArray().put(eligible).put(blocked))
             .toString().toByteArray(Charsets.UTF_8)
         val loader = SignedVoicePackCatalogueLoader(
@@ -27,13 +27,17 @@ internal class SignedVoicePackCatalogueLoaderTest {
         val catalogue = loader.load(envelope(payload, pair.private))
 
         assertEquals(listOf("english-zw"), catalogue.availableReleases().map { it.id })
+        val runtimeProfile = catalogue.availableReleases().single().toRuntimeVoicePack()
+        assertEquals("model.onnx", runtimeProfile?.modelFileName)
+        assertEquals(22_050, runtimeProfile?.sampleRateHz)
+        assertEquals(0, runtimeProfile?.speakerId)
         assertEquals(listOf("shona-zw@1.0.0"), catalogue.blockedReleases().keys.toList())
     }
 
     @Test
     fun rejectsTamperingUnknownFieldsAndUnsupportedSchema() {
         val pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
-        val payload = JSONObject().put("schemaVersion", 1).put("releases", JSONArray()).toString().toByteArray()
+        val payload = JSONObject().put("schemaVersion", 2).put("releases", JSONArray()).toString().toByteArray()
         val loader = SignedVoicePackCatalogueLoader(
             VoicePackCatalogueSignatureVerifier(listOf(TrustedVoiceCatalogueKey("test-key", pair.public))),
         )
@@ -46,7 +50,7 @@ internal class SignedVoicePackCatalogueLoaderTest {
         val unsupported = JSONObject().put("schemaVersion", 99).put("releases", JSONArray()).toString().toByteArray()
         assertFailsWith<IllegalArgumentException> { loader.load(envelope(unsupported, pair.private)) }
 
-        val extraField = JSONObject().put("schemaVersion", 1).put("releases", JSONArray()).put("extra", true)
+        val extraField = JSONObject().put("schemaVersion", 2).put("releases", JSONArray()).put("extra", true)
             .toString().toByteArray()
         assertFailsWith<IllegalArgumentException> { loader.load(envelope(extraField, pair.private)) }
     }
@@ -99,4 +103,10 @@ internal class SignedVoicePackCatalogueLoaderTest {
         .put("redistributionAllowed", true)
         .put("commercialUseAllowed", true)
         .put("approvedForProduction", approved)
+        .put("runtimeProfile", JSONObject()
+            .put("modelFileName", "model.onnx")
+            .put("tokensFileName", "tokens.txt")
+            .put("lexiconFileName", "lexicon.txt")
+            .put("sampleRateHz", 22050)
+            .put("speakerId", 0))
 }
