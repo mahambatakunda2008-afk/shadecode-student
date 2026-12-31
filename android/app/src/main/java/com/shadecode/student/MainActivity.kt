@@ -796,14 +796,25 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
             }
         } }
         item {
+            val nextTask = tasks.firstOrNull { !it.completed }
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Your next step", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Pick up where you left off. Your lessons and saved progress are available in Learn.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Button(onClick = onOpenLearn, modifier = Modifier.fillMaxWidth()) { Text("Continue learning") }
+                    if (nextTask != null) {
+                        Text("Pick up this task", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(nextTask.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        if (nextTask.dueDate != null) {
+                            Text("Due " + nextTask.dueDate.take(10), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Button(onClick = onOpenTasks, modifier = Modifier.fillMaxWidth()) { Text("Open task") }
+                    } else {
+                        Text(
+                            if (tasksLoading) "Checking your tasks. You can still continue a lesson while they load."
+                            else "No unfinished tasks. Pick up a lesson and keep building your learning progress.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(onClick = onOpenLearn, modifier = Modifier.fillMaxWidth()) { Text("Continue learning") }
+                    }
                 }
             }
         }
