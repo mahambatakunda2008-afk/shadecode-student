@@ -64,6 +64,69 @@ internal class WindowsSherpaCliNarrationEngineTest {
     }
 
     @Test
+    fun `refresh discovers newly installed verified voice and removal clears capabilities`() {
+        val workspace = TestWorkspace()
+        try {
+            val runtime = workspace.runtime()
+            val pack = workspace.voicePack(sampleRateHz = 8_000)
+            val release = workspace.approvedRelease(pack)
+            val engine = workspace.engine(runtime, emptyList(), emptyMap(), RecordingRunner { })
+
+            assertTrue(engine.capabilities().installedVoicePackIds.isEmpty())
+            val activated = engine.refreshInstalledVoicePacks(
+                voicePacks = listOf(pack),
+                voicePackReleases = listOf(release),
+                defaultVoicePackIdsByLanguage = mapOf("en-US" to pack.id),
+            )
+            assertEquals(setOf(pack.id), activated.installedVoicePackIds)
+            assertEquals(pack.id, activated.defaultVoicePackIdsByLanguage["en-US"])
+
+            val removed = workspace.root.resolve("voice-packs").resolve(pack.id).resolve("1.0.0")
+            Files.walk(removed).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+            }
+            val afterRemoval = engine.refreshInstalledVoicePacks(
+                voicePacks = listOf(pack),
+                voicePackReleases = listOf(release),
+                defaultVoicePackIdsByLanguage = mapOf("en-US" to pack.id),
+            )
+            assertTrue(afterRemoval.installedVoicePackIds.isEmpty())
+            assertTrue(afterRemoval.supportedLanguageTags.isEmpty())
+            assertTrue(afterRemoval.defaultVoicePackIdsByLanguage.isEmpty())
+        } finally {
+            workspace.close()
+        }
+    }
+
+    @Test
+    fun `refresh rejects ambiguous installed versions and tampered assets`() {
+        val workspace = TestWorkspace()
+        try {
+            val runtime = workspace.runtime()
+            val pack = workspace.voicePack(sampleRateHz = 8_000)
+            val release = workspace.approvedRelease(pack)
+            val engine = workspace.engine(runtime, emptyList(), emptyMap(), RecordingRunner { })
+            val versionTwo = workspace.root.resolve("voice-packs").resolve(pack.id).resolve("2.0.0")
+            Files.createDirectories(versionTwo)
+            Files.write(versionTwo.resolve(pack.modelFileName), byteArrayOf(1))
+            Files.writeString(versionTwo.resolve(pack.tokensFileName), "test tokens")
+            Files.writeString(versionTwo.resolve(pack.lexiconFileName), "test lexicon")
+            assertTrue(
+                engine.refreshInstalledVoicePacks(listOf(pack), listOf(release))
+                    .installedVoicePackIds.isEmpty(),
+            )
+            Files.delete(versionTwo.resolve(pack.modelFileName))
+            Files.write(versionTwo.resolve(pack.modelFileName), byteArrayOf(9))
+            assertTrue(
+                engine.refreshInstalledVoicePacks(listOf(pack), listOf(release))
+                    .installedVoicePackIds.isEmpty(),
+            )
+        } finally {
+            workspace.close()
+        }
+    }
+
+    @Test
     fun `runtime missing does not advertise offline voice packs`() {
         val workspace = TestWorkspace()
         try {
@@ -338,6 +401,46 @@ internal class WindowsSherpaCliNarrationEngineTest {
             return pack
         }
 
+        fun approvedRelease(
+            pack: DesktopNarrationVoicePack,
+            approved: Boolean = true,
+            expectedLexiconSha256: String? = null,
+        ): DesktopNarrationVoicePackRelease {
+            val directory = root.resolve("voice-packs").resolve(pack.id).resolve("1.0.0")
+            val release = DesktopNarrationVoicePackRelease(
+                id = pack.id,
+                version = "1.0.0",
+                languageTag = pack.languageTag,
+                modelFormat = "vits",
+                modelSha256 = sha256(directory.resolve(pack.modelFileName)),
+                tokensSha256 = sha256(directory.resolve(pack.tokensFileName)),
+                lexiconSha256 = expectedLexiconSha256 ?: sha256(directory.resolve(pack.lexiconFileName)),
+                licenceName = "Test model licence",
+                licenceUrl = "https://example.org/model-licence",
+                licenceSummary = "Test-only permission fixture.",
+                datasetName = "Test-only dataset",
+                datasetProvenanceUrl = "https://example.org/dataset",
+                datasetLicenceName = "Test dataset licence",
+                datasetLicenceUrl = "https://example.org/dataset-licence",
+                attributionText = "Test fixture attribution",
+                redistributionAllowed = true,
+                commercialUseAllowed = true,
+                approvedForProduction = approved,
+            )
+            val properties = java.util.Properties().apply {
+                setProperty("id", release.id)
+                setProperty("version", release.version)
+                setProperty("languageTag", release.languageTag)
+                setProperty("modelSha256", release.modelSha256)
+                setProperty("tokensSha256", release.tokensSha256)
+                setProperty("lexiconSha256", release.lexiconSha256)
+            }
+            Files.newOutputStream(directory.resolve("voice-pack.properties")).use {
+                properties.store(it, "test fixture")
+            }
+            return release
+        }
+
         fun engine(
             runtimeDirectory: Path,
             voicePacks: Collection<DesktopNarrationVoicePack>,
@@ -346,56 +449,22 @@ internal class WindowsSherpaCliNarrationEngineTest {
             approved: Boolean = true,
             expectedLexiconSha256: String? = null,
         ): WindowsSherpaCliNarrationEngine {
-            val releases = voicePacks.map { pack ->
-                val directory = root.resolve("voice-packs").resolve(pack.id).resolve("1.0.0")
-                DesktopNarrationVoicePackRelease(
-                    id = pack.id,
-                    version = "1.0.0",
-                    languageTag = pack.languageTag,
-                    modelFormat = "vits",
-                    modelSha256 = sha256(directory.resolve(pack.modelFileName)),
-                    tokensSha256 = sha256(directory.resolve(pack.tokensFileName)),
-                    lexiconSha256 = expectedLexiconSha256 ?: sha256(directory.resolve(pack.lexiconFileName)),
-                    licenceName = "Test model licence",
-                    licenceUrl = "https://example.org/model-licence",
-                    licenceSummary = "Test-only permission fixture.",
-                    datasetName = "Test-only dataset",
-                    datasetProvenanceUrl = "https://example.org/dataset",
-                    datasetLicenceName = "Test dataset licence",
-                    datasetLicenceUrl = "https://example.org/dataset-licence",
-                    attributionText = "Test fixture attribution",
-                    redistributionAllowed = true,
-                    commercialUseAllowed = true,
-                    approvedForProduction = approved,
-                ).also { release ->
-                    val properties = java.util.Properties().apply {
-                        setProperty("id", release.id)
-                        setProperty("version", release.version)
-                        setProperty("languageTag", release.languageTag)
-                        setProperty("modelSha256", release.modelSha256)
-                        setProperty("tokensSha256", release.tokensSha256)
-                        setProperty("lexiconSha256", release.lexiconSha256)
-                    }
-                    Files.newOutputStream(directory.resolve("voice-pack.properties")).use {
-                        properties.store(it, "test fixture")
-                    }
-                }
-            }
+            val releases = voicePacks.map { approvedRelease(it, approved, expectedLexiconSha256) }
             return WindowsSherpaCliNarrationEngine(
-            runtimeDirectory = runtimeDirectory,
-            voicePacksDirectory = root.resolve("voice-packs"),
-            temporaryDirectory = temporaryDirectory,
-            voicePacks = voicePacks,
-            voicePackReleases = releases,
-            defaultVoicePackIdsByLanguage = defaults,
-            processRunner = runner,
-            runtimeVerifier = { directory ->
-                Files.isRegularFile(directory.resolve("sherpa-onnx-offline-tts.exe")) &&
-                    Files.isRegularFile(directory.resolve("onnxruntime.dll")) &&
-                    Files.isRegularFile(directory.resolve("onnxruntime_providers_shared.dll"))
-            },
-            isWindows = true,
-        )
+                runtimeDirectory = runtimeDirectory,
+                voicePacksDirectory = root.resolve("voice-packs"),
+                temporaryDirectory = temporaryDirectory,
+                voicePacks = voicePacks,
+                voicePackReleases = releases,
+                defaultVoicePackIdsByLanguage = defaults,
+                processRunner = runner,
+                runtimeVerifier = { directory ->
+                    Files.isRegularFile(directory.resolve("sherpa-onnx-offline-tts.exe")) &&
+                        Files.isRegularFile(directory.resolve("onnxruntime.dll")) &&
+                        Files.isRegularFile(directory.resolve("onnxruntime_providers_shared.dll"))
+                },
+                isWindows = true,
+            )
         }
 
         fun sha256(path: Path): String {
