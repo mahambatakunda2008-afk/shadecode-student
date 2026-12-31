@@ -9,8 +9,6 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
-import kotlin.io.path.absolute
-import kotlin.io.path.exists
 
 /**
  * Retrieves a signed voice catalogue and stores only fully authenticated envelopes.
@@ -68,7 +66,7 @@ internal class VoicePackCatalogueSource(
 
     /** Returns null when no cache exists. Existing cache content is never trusted without re-verification. */
     fun loadCached(): DesktopNarrationVoicePackCatalogue? {
-        if (!cacheFile.exists(LinkOption.NOFOLLOW_LINKS)) return null
+        if (!Files.exists(cacheFile, LinkOption.NOFOLLOW_LINKS)) return null
         requireSafeCachePath()
         require(!Files.isSymbolicLink(cacheFile)) { "Voice catalogue cache must not be a symbolic link." }
         val size = Files.size(cacheFile)
