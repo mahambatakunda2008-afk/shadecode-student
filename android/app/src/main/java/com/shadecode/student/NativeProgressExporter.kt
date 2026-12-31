@@ -41,7 +41,7 @@ internal object NativeProgressExporter {
         }
     }
 
-    private fun asText(data: NativeProgressExportData): String = buildString {
+    internal fun asText(data: NativeProgressExportData): String = buildString {
         appendLine("ShadeCode Student progress summary")
         appendLine("Learner: ${data.learner}")
         appendLine("Generated: ${data.generatedAt}")
@@ -59,7 +59,7 @@ internal object NativeProgressExporter {
     }
 
     private fun csv(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
-    private fun asCsv(data: NativeProgressExportData): String = buildString {
+    internal fun asCsv(data: NativeProgressExportData): String = buildString {
         appendLine("section,item,value")
         appendLine("learner,${csv(data.learner)},")
         appendLine("generated_at,${csv(data.generatedAt)},")
@@ -69,7 +69,7 @@ internal object NativeProgressExporter {
         data.upcomingExams.forEach { appendLine("upcoming_exam,${csv(it.subject)},${csv(it.examDate)}") }
     }
 
-    private fun asJson(data: NativeProgressExportData): String {
+    internal fun asJson(data: NativeProgressExportData): String {
         val subjects = JSONArray()
         data.subjects.forEach { subjects.put(JSONObject().put("subject", it.name).put("completedLessons", it.completedLessons).put("totalLessons", it.totalLessons)) }
         val exams = JSONArray()
