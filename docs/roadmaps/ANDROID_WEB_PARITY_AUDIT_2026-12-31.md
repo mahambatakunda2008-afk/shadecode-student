@@ -151,10 +151,10 @@ The latest verified PR head is `dc99603c82b5d8119fe64cdfab0c26cf717d7e97`.
 - Android emulator smoke run #53052333519 passed: unit tests, debug APK build, native runtime architecture verification, and Pixel 6 emulator install/launch.
 - Android App packaging run #53052333568 passed: project validation, Android unit tests, instrumentation-test compilation, debug APK build, emulator install/launch, signed release APK and Play Store AAB build, signature/package metadata verification, checksum generation and artifact uploads.
 - The signed release APK, Play Store AAB, debug APK and checksums are available from [workflow run #53052333568](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/53052333568). Release/AAB/checksum artifacts expire 2027-01-30; debug APK expires 2027-01-14.
-- The emulator smoke workflow does **not** execute connected Android instrumentation tests. Packaging compiles instrumentation tests but does not execute them. Therefore the newly added Compose navigation instrumentation tests remain unverified on an emulator.
+- Android emulator smoke run #53054837849 executed `:app:connectedDebugAndroidTest` on a Pixel 6 emulator: **21 tests completed, 0 skipped, 0 failed**. This includes the new Compose bottom-navigation tests and the existing export/FileProvider instrumentation coverage. The same run also passed unit tests, debug APK build, native runtime architecture verification, install and launch.
 - The connected FileProvider instrumentation test covering TXT/CSV/JSON/PDF passed in emulator run #926 on earlier commit `b2f300114b4d09239f1959202633248492ae6501`; do not attribute that connected pass to the latest head.
 - The topic-matching helper has unit coverage. A dedicated Compose end-to-end Dashboard → Learn navigation assertion remains outstanding.
-- Exam-performance parser tests, native dashboard integration, Android unit tests, instrumentation-test compilation, debug install/launch and signed release packaging all passed on the latest head. This verifies the implemented exam-performance code's build and unit-test path, but does not establish connected instrumentation-test coverage or full web parity.
+- Exam-performance parser tests, native dashboard integration, Android unit tests, connected instrumentation tests (21/21), debug install/launch and signed release packaging all passed on the implementation head and documentation-updated head. This does not establish full web parity.
 
 The previous “Immediate next work” checklist below is superseded by this update. Remaining parity and integration gaps are still listed above and are not considered complete.
 
@@ -194,7 +194,7 @@ Added `StudentBottomNavigationTest` under `android/app/src/androidTest` with Com
 - More opens the sheet and selecting Tasks invokes the `tasks` destination callback.
 - Exam Sim invokes its dedicated native action.
 
-These tests are **added but not yet verified on an emulator**. The existing Android packaging workflow compiles instrumentation tests but does not execute them; the Android emulator smoke workflow does execute `:app:connectedDebugAndroidTest`. Do not mark this coverage as passed until that workflow reports success on the current branch head.
+These tests were executed successfully on Pixel 6 emulator in workflow #53054837849: all 21 connected instrumentation tests completed with 0 skipped and 0 failed.
 
 The dedicated weak-topic Dashboard → Learn end-to-end test remains separate and outstanding. The new navigation tests verify the bottom navigation and More-sheet callback wiring, not the dashboard's data-driven topic selection or lesson resume path.
 
@@ -206,4 +206,4 @@ The dedicated weak-topic Dashboard → Learn end-to-end test remains separate an
 - Legacy score-only entries remain supported using the web service's backward-compatible percentage interpretation.
 - Empty history and sync failure have separate honest UI states; no synthetic zero score is shown.
 - Parser tests cover empty history, chronological recent-five aggregation, legacy entries, and malformed rows.
-- Latest-head CI and Android packaging passed on `dc99603c82b5d8119fe64cdfab0c26cf717d7e97`. The parser tests passed with Android unit tests; instrumentation tests compiled, and the APK installed/launched on Pixel 6. The emulator smoke workflow does not execute connected instrumentation tests, so no connected UI-test pass is claimed.
+- Latest-head CI, Android packaging and emulator workflows passed on implementation head `dc99603c82b5d8119fe64cdfab0c26cf717d7e97` and documentation-updated head `7c6510e4fb071532c578bb54924f9abdba7f568d`. The Pixel 6 emulator run executed 21 connected instrumentation tests with 0 skipped and 0 failed, including the new Compose navigation tests.
