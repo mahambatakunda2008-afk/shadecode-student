@@ -4,6 +4,7 @@ import java.nio.file.Files
 import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -23,7 +24,7 @@ internal class VoicePackLicenceReviewStoreTest {
         assertFailsWith<IllegalArgumentException> {
             VoicePackLicenceReviewStore(root).acknowledge(release(), true, false)
         }
-        assertTrue(Files.list(root).use { !it.findAny().isPresent })
+        assertFalse(Files.exists(root))
     }
 
     @Test fun withdrawalPersistsAndCanBeReadLater() {
