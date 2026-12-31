@@ -182,3 +182,12 @@ Signed catalogue releases now include the HTTPS URL and exact byte length for ea
 ### Signed voice catalogue retrieval and cache (2026-12-31)
 
 Added an injected HTTPS catalogue source with redirect rejection, timeouts, bounded streaming reads and strict HTTP 200 handling. The exact signed envelope is cached atomically only after the existing Ed25519 loader verifies and parses it; cached content is re-verified on every read and symlinked cache paths are rejected. The endpoint and trusted key remain application-supplied, with no production values configured. Regression tests cover tampering, invalid signatures, redirects, unsafe endpoints, size limits, absent configuration and symlink cache paths. Current-head build/test validation remains pending.
+
+
+### Windows narration catalogue settings integration (2026-12-31)
+
+- Connected the signed catalogue source to the learner-facing Windows narration settings panel through explicit dependency injection.
+- The panel has distinct not-configured, loading, verified-ready and refresh-error states. A configured source re-verifies its cache on startup and refreshes only after the learner presses the refresh control; network work runs off the UI thread.
+- Eligible releases and blocked metadata are displayed separately. Voice installation remains disabled and no release is installed from catalogue metadata alone.
+- The shipped app intentionally injects no endpoint and an empty trust store. The panel clearly reports that the catalogue is not configured; no production key, endpoint or voice has been fabricated.
+- Added status-state tests. Current-head compilation, test execution and Windows UI acceptance remain pending.
