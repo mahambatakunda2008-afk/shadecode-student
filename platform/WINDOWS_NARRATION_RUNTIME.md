@@ -185,3 +185,8 @@ The engine still receives its approved release records and local voice metadata 
 - Added regression tests for concurrent manager instances targeting the same pack and for unexpected files in an otherwise valid installation.
 - Commits: 4cdf84b4f82ebfb3c576c8c22e50b6e461b1009f and c807f9f77948aef4efc15ad3a9c5ded59fad666e.
 - These are source/test changes only. No current-head Actions run is available; compile/test validation and Windows filesystem acceptance remain pending.
+
+
+### Signed asset descriptors and installer binding (2026-12-31)
+
+Signed release records now carry an HTTPS URL and exact byte length for each model, tokens and lexicon asset, alongside each SHA-256 digest. The policy rejects unsafe URLs and missing, zero or over-limit sizes. The signed loader requires all six descriptor fields. The installer requires supplied transport locations to exactly match the authenticated URLs, then checks exact byte length and SHA-256 before activation. Tests cover URL override and signed-size mismatch rejection. This is a source/test change only; current-head compilation and tests remain pending. No production endpoint, signing key or approved voice pack is configured.
