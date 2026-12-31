@@ -6,7 +6,11 @@ import android.util.Base64
 import java.net.HttpURLConnection
 import java.net.URL
 
-class NativeApi {
+class NativeApi internal constructor(
+    baseUrlOverride: String? = null,
+    anonKeyOverride: String? = null,
+    private val httpTransport: NativeHttpTransport = UrlConnectionNativeHttpTransport,
+) {
     /** Resolve a learner-owned subject name for memory events emitted by an offline-capable lesson reader. */
     fun loadSubjectName(session: NativeSession, subjectId: String): String? {
         val rows = JSONArray(request(
@@ -79,8 +83,8 @@ class NativeApi {
         ))
     }
 
-    private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
-    private val anonKey = BuildConfig.SUPABASE_ANON_KEY
+    private val baseUrl = (baseUrlOverride ?: BuildConfig.SUPABASE_URL).trimEnd('/')
+    private val anonKey = anonKeyOverride ?: BuildConfig.SUPABASE_ANON_KEY
 
     /**
      * Upload a WAV-wrapped PCM recording only after the caller has explicit
@@ -928,24 +932,43 @@ class NativeApi {
         return result
     }
 
-    private fun request(method: String, path: String, body: String? = null, accessToken: String? = null, prefer: String? = null, urlBase: String = baseUrl, connectTimeoutMs: Int = 10_000, readTimeoutMs: Int = 10_000): String {
-        val connection = (URL(urlBase + path).openConnection() as HttpURLConnection).apply {
-            requestMethod = method; connectTimeout = connectTimeoutMs; readTimeout = readTimeoutMs
-            setRequestProperty("apikey", anonKey); setRequestProperty("Authorization", "Bearer ${accessToken ?: anonKey}")
-            setRequestProperty("Content-Type", "application/json"); setRequestProperty("Accept", "application/json")
-            if (prefer != null) setRequestProperty("Prefer", prefer)
+    private fun request(
+        method: String,
+        path: String,
+        body: String? = null,
+        accessToken: String? = null,
+        prefer: String? = null,
+        urlBase: String = baseUrl,
+        connectTimeoutMs: Int = 10_000,
+        readTimeoutMs: Int = 10_000,
+    ): String {
+        require(urlBase.isNotBlank()) { "Native Supabase configuration is missing." }
+        val headers = linkedMapOf(
+            "apikey" to anonKey,
+            "Authorization" to "Bearer ${accessToken ?: anonKey}",
+            "Content-Type" to "application/json",
+            "Accept" to "application/json",
+        )
+        if (prefer != null) headers["Prefer"] = prefer
+        val response = httpTransport.execute(
+            url = urlBase + path,
+            method = method,
+            headers = headers,
+            body = body,
+            connectTimeoutMs = connectTimeoutMs,
+            readTimeoutMs = readTimeoutMs,
+        )
+        if (response.statusCode !in 200..299) {
+            val message = runCatching {
+                val json = JSONObject(response.body)
+                json.optString("msg")
+                    .ifBlank { json.optString("message") }
+                    .ifBlank { json.optString("error_description") }
+                    .ifBlank { json.optString("error") }
+            }.getOrNull()
+            throw IllegalStateException(message?.ifBlank { null } ?: "Request failed (${response.statusCode})")
         }
-        try {
-            if (body != null) { connection.doOutput = true; connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) } }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
-                val message = runCatching { val json = JSONObject(text); json.optString("msg").ifBlank { json.optString("message") }.ifBlank { json.optString("error_description").ifBlank { json.optString("error") } } }.getOrNull()
-                throw IllegalStateException(message?.ifBlank { null } ?: "Request failed ($code)")
-            }
-            return text
-        } finally { connection.disconnect() }
+        return response.body
     }
 }
 
