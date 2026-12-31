@@ -77,7 +77,7 @@ Inspected the actual web dashboard chain:
 |---|---|---|---|
 | Learner greeting/context | Time/activity-aware greeting and learner name | Generic greeting plus display name | Partial |
 | Next best action | Cortex recommendation with reason, duration and Begin action; first-topic fallback for new learners | Cortex insight history, but no equivalent prioritized next-action card evidenced | Gap |
-| Daily goals/review | Builds goals from lessons, exams, review suggestions and activity; actions open the relevant workflow | No equivalent unified daily-goal/review surface evidenced | Gap |
+| Daily goals/review | Builds up to three goals from urgent exams (0–7 days), high-priority evidence-backed review, latest unfinished lesson, later exams (8–21 days), standard review and Cortex recommendations | Android now has a native daily-goal card ranking urgent exams, latest unfinished lesson and later exams from saved dates/progress; evidence-backed review and Cortex recommendation inputs remain unconnected | Partial |
 | Streak and goal tracker | Dedicated streak and goal tracker components | Not evidenced on dashboard | Gap |
 | Progress and performance | Overall completion and average exam score metrics from student-intelligence services | Local lesson completion/practice summary; no equivalent exam-score metric evidenced | Partial |
 | Subject progress | Subject tiles show completion percentage and completed/total lessons, opening the subject | Dashboard subject rows now show locally recorded completed/total lesson counts and a completion bar from Room lesson-progress records | Partial |
@@ -92,7 +92,7 @@ Inspected the actual web dashboard chain:
 ### Dashboard implementation order
 1. Align the top of the dashboard around a learner-specific next action, with a real destination and honest fallback when Cortex has no recommendation.
 2. Subject-level completion counts and bars are surfaced from local Room records. The dashboard now also presents a real next action: the first unfinished task opens the task list; when no unfinished task exists, Continue learning opens the native Learn destination. This is an honest native fallback, not a claim that Android has web's Cortex-ranked recommendation engine. Recent-lesson resume now uses the canonical lesson ID stored in account-scoped Room progress and opens the native lesson reader. Android currently surfaces one latest in-progress lesson rather than the web's three-item recent-learning list.
-3. Upcoming exams are now displayed from the same account-scoped `exams` table, ordered by date and limited to five. The dashboard handles unavailable network data honestly but does not yet cache the schedule offline. Next, add a unified daily-goal surface after confirming the web goal/review data contract.
+3. Upcoming exams are displayed from the account-scoped `exams` table, ordered by date and limited to five. The native daily-goal card now applies the web goal's 21-day exam window, seven-day urgent tier, one-exam-per-subject rule and unfinished-lesson placement. The schedule is not cached offline yet. Review suggestions and Cortex recommendations are intentionally not fabricated: the authenticated web student-context route needs a supported app-origin configuration or a dedicated native/Edge contract before those inputs can be connected.
 4. Align streak, goal, weak-area and export behavior without inventing metrics or treating local activity as server-confirmed mastery.
 5. Test cached, empty, error, offline and reconnect states on Android and web.
 
@@ -134,10 +134,10 @@ A feature is **parity complete** only when:
 
 ## Immediate next work
 
-1. Replace the fixed six-tab navigation with an experience-aware native navigation contract and a “More” sheet.
-2. Map every web destination to a native screen, deep-link route, explicit not-yet-implemented state, or intentional role restriction.
-3. Start parity implementation with the school learner path: Dashboard → Courses/subjects → Learn → Exam Hub/Exam Sim → Tasks/Focus → Progress.
-4. Update this register with file paths, test evidence and commit SHAs as work lands.
+1. Verify the native daily-goal ranking with Android unit tests and emulator smoke tests.
+2. Connect evidence-backed review suggestions and Cortex recommendations through an authenticated, configured app-origin or native Edge contract; do not hardcode a deployment hostname.
+3. Add offline exam cache and test empty, error, offline and reconnect states.
+4. Continue parity across Dashboard → Courses/subjects → Learn → Exam Hub/Exam Sim → Tasks/Focus → Progress, recording test evidence and commit SHAs.
 
 ## Explicit non-claims
 
