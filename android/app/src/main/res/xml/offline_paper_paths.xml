@@ -2,4 +2,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <files-path name="offline_papers" path="offline-papers/" />
     <cache-path name="camera_captures" path="camera-captures/" />
+    <cache-path name="progress_exports" path="exports/" />
 </paths>
