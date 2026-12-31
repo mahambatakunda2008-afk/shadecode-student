@@ -219,3 +219,11 @@ Added an injected HTTPS catalogue source with redirect rejection, timeouts, boun
 - Missing/invalid catalogue, blocked release, absent/withdrawn review or changed licence references fail closed before asset download.
 - Added tests for unavailable catalogue, absent release, missing review, successful reviewed install, withdrawal and changed licence reference.
 - Gate is not yet wired to a learner-facing install action. Production endpoint/trust key remain unconfigured; build/tests/Windows acceptance pending.
+
+
+### Narration installation action wiring (2026-12-31)
+
+- Added a per-release installation action to the Windows narration settings, connected to `VoicePackInstallationGate`; the gate remains the only intended route to the low-level installer.
+- The action runs installation off the UI thread and reports the result. It relies on fresh signed-catalogue, exact review-record and asset-integrity checks.
+- The shipped app explicitly sets `narrationInstallationEnabled = false`. The action is visible but disabled because no production signing key/endpoint is configured and engine runtime discovery/activation is not yet dynamic.
+- Constructed the gate and installer in app services without inventing production trust configuration. No voice assets are downloaded. Build/tests/Windows acceptance pending.
