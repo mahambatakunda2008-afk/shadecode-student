@@ -736,7 +736,7 @@ internal fun NativeTimetableScreen(
 }
 
 @Composable
-internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, database: NativeDatabase, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit, onOpenLearn: () -> Unit, onResumeLesson: (NativeLessonEntity) -> Unit) {
+internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, database: NativeDatabase, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit, onOpenLearn: () -> Unit, onOpenTopic: (String, String) -> Unit, onResumeLesson: (NativeLessonEntity) -> Unit) {
     var tasks by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
     var subjectProgress by remember(session.userId) { mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()) }
     var recentLesson by remember(session.userId) { mutableStateOf<NativeLessonEntity?>(null) }
@@ -1101,7 +1101,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
-                                OutlinedButton(onClick = onOpenLearn, modifier = Modifier.fillMaxWidth()) { Text("Open Learn to review") }
+                                OutlinedButton(onClick = { onOpenTopic(topic.subject, topic.topic) }, modifier = Modifier.fillMaxWidth()) { Text("Review this topic") }
                             }
                         }
                     }
@@ -1363,6 +1363,8 @@ internal fun LearnNativeScreen(
     sessionStore: NativeStore,
     resumeLesson: NativeLessonEntity? = null,
     onResumeLessonConsumed: () -> Unit = {},
+    topicRequest: Pair<String, String>? = null,
+    onTopicRequestConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val cortex = remember { NativeCortexOrchestrator() }
@@ -1371,7 +1373,7 @@ internal fun LearnNativeScreen(
     var activeLesson by remember { mutableStateOf(resumeLesson) }
     var refreshing by remember { mutableStateOf(false) }; var offline by remember { mutableStateOf(false) }
     var localAvailable by remember { mutableStateOf(false) }
-    var localTopic by remember { mutableStateOf("") }
+    var localTopic by remember { mutableStateOf(topicRequest?.second.orEmpty()) }
     var generating by remember { mutableStateOf(false) }
     var regeneratingActiveLesson by remember { mutableStateOf(false) }
     var generationMessage by remember { mutableStateOf<String?>(null) }
@@ -1391,7 +1393,7 @@ internal fun LearnNativeScreen(
         }
     }
     LaunchedEffect(subjects) { if (selectedSubjectId == null || subjects.none { it.id == selectedSubjectId }) selectedSubjectId = subjects.firstOrNull()?.id }
-    LaunchedEffect(selectedSubjectId) {
+    LaunchedEffect(selectedSubjectId, topicRequest) {
         val subjectId = selectedSubjectId ?: return@LaunchedEffect
         lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }; refreshing = true
         try {
@@ -1405,6 +1407,21 @@ internal fun LearnNativeScreen(
             lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }
             offline = false
         } catch (_: Exception) { offline = true } finally { refreshing = false }
+        val requestedTopic = topicRequest?.second?.trim().orEmpty()
+        if (topicRequest != null && topicRequest.first.equals(subjects.firstOrNull { it.id == subjectId }?.name, true) && requestedTopic.isNotBlank()) {
+            val match = lessons.firstOrNull { lesson ->
+                lesson.topic.equals(requestedTopic, true) || lesson.title.equals(requestedTopic, true) ||
+                    lesson.topic.contains(requestedTopic, true) || lesson.title.contains(requestedTopic, true)
+            }
+            if (match != null) {
+                activeLesson = match
+            } else {
+                // Keep the requested topic in the native generation field so the
+                // learner can create a lesson when no saved lesson matches it.
+                localTopic = requestedTopic
+            }
+            onTopicRequestConsumed()
+        }
     }
     if (activeLesson != null) {
         val currentLesson = activeLesson!!
