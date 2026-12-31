@@ -45,7 +45,7 @@ internal class SignedVoicePackCatalogueLoader(
                 "id", "version", "languageTag", "modelFormat", "modelSha256", "tokensSha256",
                 "lexiconSha256", "modelUrl", "modelSizeBytes", "tokensUrl", "tokensSizeBytes", "lexiconUrl", "lexiconSizeBytes", "licenceName", "licenceUrl", "licenceSummary", "datasetName",
                 "datasetProvenanceUrl", "datasetLicenceName", "datasetLicenceUrl", "attributionText",
-                "redistributionAllowed", "commercialUseAllowed", "approvedForProduction",
+                "redistributionAllowed", "commercialUseAllowed", "approvedForProduction", "runtimeProfile",
             ),
             "release record",
         )
@@ -74,6 +74,18 @@ internal class SignedVoicePackCatalogueLoader(
             redistributionAllowed = json.getBoolean("redistributionAllowed"),
             commercialUseAllowed = json.getBoolean("commercialUseAllowed"),
             approvedForProduction = json.getBoolean("approvedForProduction"),
+            runtimeProfile = parseRuntimeProfile(json.getJSONObject("runtimeProfile")),
+        )
+    }
+
+    private fun parseRuntimeProfile(json: JSONObject): DesktopNarrationVoicePackRuntimeProfile {
+        requireExactKeys(json, setOf("modelFileName", "tokensFileName", "lexiconFileName", "sampleRateHz", "speakerId"), "runtime profile")
+        return DesktopNarrationVoicePackRuntimeProfile(
+            modelFileName = json.getString("modelFileName"),
+            tokensFileName = json.getString("tokensFileName"),
+            lexiconFileName = json.getString("lexiconFileName"),
+            sampleRateHz = json.getInt("sampleRateHz"),
+            speakerId = json.getInt("speakerId"),
         )
     }
 
@@ -100,7 +112,7 @@ internal class SignedVoicePackCatalogueLoader(
             .decode(ByteBuffer.wrap(bytes)).toString()
 
     private companion object {
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 2
         const val MAX_ENVELOPE_BYTES = 3 * 1024 * 1024
         const val MAX_RELEASES = 200
     }
