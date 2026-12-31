@@ -145,8 +145,8 @@ A feature is **parity complete** only when:
 
 ## Immediate next work
 
-1. Finish Android emulator smoke and packaging workflows for the current parity branch; unit tests and web CI have passed on the latest recorded head.
-2. Add direct weak-topic navigation and full PDF/CSV/JSON dashboard export parity, then test the complete actions.
+1. Keep Android emulator, Android packaging and CI green on the current PR head, including the new progress-export serializer tests; do not infer success from an earlier commit.
+2. Complete runtime coverage for export sharing and direct weak-topic navigation, then add the resulting evidence to this register.
 3. Connect evidence-backed review suggestions and Cortex recommendations through the authenticated student-context contract after the canonical Cloudflare app origin is supplied by deployment configuration; do not hardcode a guessed hostname.
 4. Continue parity across Dashboard → Courses/subjects → Learn → Exam Hub/Exam Sim → Tasks/Focus → Progress, recording test evidence and commit SHAs.
 
