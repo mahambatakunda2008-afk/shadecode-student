@@ -145,7 +145,7 @@ A feature is **parity complete** only when:
 
 ## Latest-head verification update (2027-01-01)
 
-The current PR head is `60791a0327f9c7cd217d0cf5f3ac77e94db13cad`.
+The Android implementation verification target was `60791a0327f9c7cd217d0cf5f3ac77e94db13cad`; the audit-only documentation commit that records this evidence follows it.
 
 - CI run #12274 passed on this head.
 - Android emulator smoke run #927 passed on this head: unit tests, debug APK build, native runtime architecture verification, and Pixel 6 emulator install/launch.
