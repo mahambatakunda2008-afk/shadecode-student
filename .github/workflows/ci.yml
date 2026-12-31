@@ -347,7 +347,7 @@ jobs:
         run: npm ci
 
       - name: Test Cortex hard-timeout backwards compatibility, provider-attempt, and transport cancellation in Node
-        run: npm test -- src/lib/ai-core/provider-attempt.conformance.test.ts src/lib/ai-core/attempt.conformance.test.ts src/lib/ai-core/gemini-transport.test.ts src/lib/ai-core/chat-completion-transport.test.ts src/lib/ai-core/cloudflare-ai.test.ts
+        run: npm test -- src/lib/ai-core/provider-attempt.conformance.test.ts src/lib/ai-core/attempt.test.ts src/lib/ai-core/attempt.conformance.test.ts src/lib/ai-core/gemini-transport.test.ts src/lib/ai-core/chat-completion-transport.test.ts src/lib/ai-core/cloudflare-ai.test.ts
 
       - name: Generate brand raster assets
         run: npm run generate:brand
