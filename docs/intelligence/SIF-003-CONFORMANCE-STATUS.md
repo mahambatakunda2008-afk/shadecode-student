@@ -15,6 +15,7 @@ The cases live under `tests/ai-core/` and are imported by both Vitest and Deno t
 | Provider coordinator | Ordered fallback, thrown-provider recovery, first-success stop, provider exhaustion | `src/lib/ai-core/provider-coordinator.conformance.test.ts` | `supabase/functions/cortex-chat/provider_coordinator_conformance_test.ts` |
 | Provider budget | Remaining-chain caps, fair sharing, Gemini priority share, provider caps, invalid-input clamping | `src/lib/ai-core/budget.conformance.test.ts` | `supabase/functions/cortex-chat/provider_budget_conformance_test.ts` |
 | Hard timeout | Completion within budget and non-settling operation timeout | `src/lib/ai-core/attempt.conformance.test.ts` | `supabase/functions/cortex-chat/hard_timeout_conformance_test.ts` |
+| Provider attempt | Policy and breaker skips, success, empty/unusable response, thrown request with cooldown, hard timeout | `src/lib/ai-core/provider-attempt.conformance.test.ts` | `supabase/functions/cortex-chat/provider_attempt_conformance_test.ts` |
 
 ## Commands
 
@@ -25,6 +26,7 @@ deno test supabase/functions/cortex-chat/provider_plan_conformance_test.ts
 deno test supabase/functions/cortex-chat/provider_coordinator_conformance_test.ts
 deno test supabase/functions/cortex-chat/provider_budget_conformance_test.ts
 deno test supabase/functions/cortex-chat/hard_timeout_conformance_test.ts
+deno test supabase/functions/cortex-chat/provider_attempt_conformance_test.ts
 npm run check:cortex-ai-core-parity
 ```
 
@@ -34,10 +36,12 @@ npm run check:cortex-ai-core-parity
 - Node and Deno keep runtime-specific test adapters, but consume the same scenario definitions.
 - These tests do not call external providers or require secrets.
 - No provider-routing behaviour is changed by this milestone.
-- Authentication, request limits, transport-level abort propagation, retry policies, and correlation/provenance still require additional dedicated contract coverage.
+- Authentication and request-limit contracts remain outside this provider-core conformance slice. Transport-level abort propagation, retry policies, normalized provider failure details, and correlation/provenance still require dedicated coverage.
 - No transcript persistence, training-data collection, or distributed participant compute/data collection is introduced.
 - No production deployment or traffic switch is part of this work.
 
 ## Current status
 
-Circuit-breaker, provider-plan, and provider-coordinator conformance cases are implemented. The shared cases passed in Deno, and Node typecheck, lint, Vitest, and production build passed in the latest full CI run: https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52932958924.
+Six modules now have shared Node/Vitest and Deno behavioural suites: circuit breaker, provider plan, provider coordinator, provider budget, hard timeout, and provider attempt. The provider-attempt suite adds six scenarios covering policy gating, breaker gating, successful responses, unusable responses, thrown requests with cooldown, and hard timeout. This brings the shared suite to 28 deterministic scenarios.
+
+The provider-attempt tests are newly added and their CI validation is pending. Earlier five-module validation passed in run https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/52933722528. Do not treat the new sixth suite as green until the latest branch run completes.
