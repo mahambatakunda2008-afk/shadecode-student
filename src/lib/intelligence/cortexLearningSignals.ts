@@ -23,12 +23,13 @@ export function analyseVerifiedLearningEvents(
   const attempts: LearningSignalAttempt[] = [];
 
   for (const event of events) {
+    userIds.add(event.userId);
     if (seenEventIds.has(event.eventId)) continue;
     seenEventIds.add(event.eventId);
-    userIds.add(event.userId);
 
     const observation = learningEventToObservation(event);
     if (!observation) continue;
+    if (observation.topicId.length > 80 || !observation.topicId.trim()) continue;
 
     const attempt: LearningSignalAttempt = {
       skillId: observation.topicId,
