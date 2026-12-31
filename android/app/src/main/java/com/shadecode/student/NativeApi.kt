@@ -515,7 +515,7 @@ class NativeApi {
             )
         )
         val scores = rows.optJSONObject(0)?.optJSONArray("exam_scores") ?: JSONArray()
-        return parseNativeExamPerformanceSummary(scores)
+        return parseNativeExamPerformanceSummary(scores) ?: NativeExamPerformanceSummary(0, 0, 0)
     }
 
     fun loadUpcomingExams(session: NativeSession): List<NativeUpcomingExam> {
