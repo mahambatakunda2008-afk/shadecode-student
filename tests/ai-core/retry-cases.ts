@@ -8,7 +8,7 @@ export const retryConformanceCases = [
 ] as const;
 
 export function makeRetryScenarioError(mode: string): Error {
-  if (mode === "retry-after") return Object.assign(new Error("busy"), { retryAfterMs: 750 });
+  if (mode === "retry-after") return Object.assign(new Error("busy"), { status: 503, retryAfterMs: 750 });
   if (mode === "permanent") return new Error("bad request");
   return Object.assign(new Error("temporarily unavailable"), { status: 503 });
 }
