@@ -376,6 +376,47 @@ class NativeApi {
         }
     }
 
+    /** Rank genuinely assessed topics using the same conservative retention-risk heuristic as web. */
+    fun loadRetentionRiskTopics(session: NativeSession): List<NativeRetentionRiskTopic> {
+        val rows = JSONArray(
+            request(
+                "GET",
+                "/rest/v1/topic_mastery?select=subject,topic,mastery_score,last_attempted,trend&user_id=eq.${session.userId}&order=last_attempted.asc&limit=100",
+                accessToken = session.accessToken,
+            )
+        )
+        val today = java.time.Instant.now()
+        return buildList {
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                val subject = row.optString("subject").trim()
+                val topic = row.optString("topic").trim()
+                val attempted = runCatching { java.time.Instant.parse(row.optString("last_attempted")) }.getOrNull() ?: continue
+                if (subject.isBlank() || topic.isBlank()) continue
+                val mastery = row.optDouble("mastery_score", Double.NaN)
+                val trend = row.optDouble("trend", 0.0)
+                if (!mastery.isFinite() || mastery !in 0.0..100.0 || !trend.isFinite()) continue
+                val days = java.time.Duration.between(attempted, today).toDays().coerceAtLeast(0).toInt()
+                val decayRate = maxOf(0.5, 1.0 - mastery / 100.0)
+                val baseRisk = minOf(100.0, days * decayRate * 3.0)
+                val trendPenalty = if (trend < 0) minOf(20.0, kotlin.math.abs(trend)) else 0.0
+                val risk = minOf(100.0, baseRisk + trendPenalty).toInt()
+                if (risk >= 60) {
+                    add(
+                        NativeRetentionRiskTopic(
+                            subject = subject,
+                            topic = topic,
+                            masteryScore = mastery.toInt(),
+                            daysSinceReview = days,
+                            riskScore = risk,
+                            trend = trend,
+                        )
+                    )
+                }
+            }
+        }.sortedByDescending { it.riskScore }.take(3)
+    }
+
     /** Read the canonical Cortex streak record. Updates remain owned by the learning event pipeline. */
     /** Read the same weekly focused-study-time metric used by the web dashboard. */
     fun loadWeeklyGoal(session: NativeSession): NativeWeeklyGoalSummary {
@@ -1078,6 +1119,14 @@ data class NativeCortexAiHealth(
 data class NativeTask(val id: String, val subjectId: String, val title: String, val description: String, val dueDate: String?, val completed: Boolean)
 data class NativeUpcomingExam(val id: String, val subject: String, val examDate: String)
 data class NativeStreakSummary(val currentStreak: Int, val longestStreak: Int, val freezeAvailable: Boolean)
+data class NativeRetentionRiskTopic(
+    val subject: String,
+    val topic: String,
+    val masteryScore: Int,
+    val daysSinceReview: Int,
+    val riskScore: Int,
+    val trend: Double,
+)
 data class NativeWeeklyGoalSummary(
     val weeklyGoalMinutes: Int?,
     val minutesThisWeek: Int,
