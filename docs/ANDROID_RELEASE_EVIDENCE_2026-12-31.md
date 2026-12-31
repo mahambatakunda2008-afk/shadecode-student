@@ -78,3 +78,35 @@ No physical-device inference or end-to-end learner workflow is established by th
 5. Reconcile the beta gate against current implementation and test evidence before recruiting external participants.
 
 **Rule:** update this record only when new evidence exists. Never convert a planned test, green compile, emulator launch or uploaded artifact into a claim of verified runtime behavior.
+
+
+## 6. Native lesson recovery: implementation versus proof
+
+A source inspection of `test/android-unicode-codec-v2` found the following implementation:
+
+- `NativeLessonReader` reads progress from the account-scoped Room progress store when the lesson/account snapshot changes.
+- Restored progress is the maximum of the cached local value and the lesson snapshot, bounded to 0–1.
+- Progress writes are serialized with a per-reader mutex, persisted to Room, and queued as account-scoped `lesson_progress` sync operations.
+- The sync worker requires a connected network, checks the active account before processing queued work, and retries failed delivery.
+- Learner-memory event IDs for section views are deterministic and account-scoped, allowing duplicate suppression through `enqueueIfAbsent`.
+
+Existing unit-test evidence:
+
+- `NativeLessonReaderTest` covers progress resume-index calculations, monotonic restoration, reading-duration bounds, and account-scoped event identity.
+- `NativeLessonSyncTest` covers progress percentage conversion, payload validation, cloud/local ID handling, and progress monotonicity.
+
+**Coverage limitation:** these are helper and unit tests. The inspected `NativeLessonReaderTest` does not launch an Activity, kill/recreate the process, reopen a lesson from Room, or exercise a real reconnect/sync cycle. Therefore, process-death recovery and end-to-end offline-to-online delivery remain unverified.
+
+### Required recovery test matrix
+
+| Scenario | Required assertion | Current evidence |
+|---|---|---|
+| Advance lesson, then navigate away | Latest local progress remains in Room | Unit helper coverage only |
+| Force-stop process and relaunch | Same account resumes at saved section | Not verified |
+| Relaunch offline | Cached lesson and progress remain readable | Not verified end-to-end |
+| Reconnect | Queued progress is delivered and removed only after success | Worker implementation inspected; integration not verified |
+| Server/local progress conflict | Furthest valid progress is retained | Merge helper unit coverage only |
+| Switch accounts | No prior account's lesson/progress is shown or synced | Account guards exist; lifecycle integration not verified |
+| Retry after transient failure | Queue remains durable and retries without duplicate completion | Not verified end-to-end |
+
+Do not close the recovery gate based only on the current unit tests. Add Android instrumentation or repository/worker integration tests, then run the lifecycle matrix on a physical device.
