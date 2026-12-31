@@ -5,7 +5,7 @@
  * imports no application services, and performs no network operations, so
  * Node and Deno runtimes can share the same provider plan.
  */
-import type { ProviderId } from "./provider-registry";
+import type { ProviderId } from "./provider-registry.ts";
 
 export interface ProviderPlanInput {
   hasOllama: boolean;
