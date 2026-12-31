@@ -127,3 +127,18 @@ This is stronger than helper-only coverage and proves database-close/reopen pers
 The queue-persistence extension was committed on the implementation branch as `01ddca7dcb9388805b59d1cddda221637d4e8239`. CI for that commit is pending at the time of this documentation update.
 
 It still does **not** prove Android process/activity recreation, that the Compose reader restores its visible section correctly, or that the real sync worker delivers the queued progress after reconnect. Keep those as separate outstanding gates.
+
+### Room sync delivery boundary and retry coverage
+
+The implementation branch now routes Room-backed `lesson_progress` and `learner_memory_event` rows through a small delivery boundary that:
+
+- checks the row belongs to the worker's learner account before delivery;
+- checks the active learner account again after the network operation;
+- removes the Room row only after the delivery callback succeeds and the same account remains active;
+- returns a retry outcome after delivery or database-removal failures, preserving the queued row;
+- stops without deleting the row if the learner account changes during delivery or credential refresh.
+
+A new JVM unit test suite, `NativeRoomSyncDeliveryTest`, covers success ordering, network failure retention, account mismatch, account switch during delivery, account switch during credential refresh, and database deletion failure. The worker maps these outcomes to WorkManager success or retry.
+
+Implementation commits: `0dad2c0`, `611a0d0`, and `a918151`. CI for head `a918151a206359fa04a3bfb769f9f20072c073e5` was still running when this note was written. These are deterministic boundary tests using injected callbacks, **not** a live Supabase/network integration test. Successful remote delivery, server-side persistence, WorkManager scheduling/retry behavior, and process-death/reconnect behavior remain unverified.
+
