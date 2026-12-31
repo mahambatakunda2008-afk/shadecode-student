@@ -227,3 +227,13 @@ Added an injected HTTPS catalogue source with redirect rejection, timeouts, boun
 - The action runs installation off the UI thread and reports the result. It relies on fresh signed-catalogue, exact review-record and asset-integrity checks.
 - The shipped app explicitly sets `narrationInstallationEnabled = false`. The action is visible but disabled because no production signing key/endpoint is configured and engine runtime discovery/activation is not yet dynamic.
 - Constructed the gate and installer in app services without inventing production trust configuration. No voice assets are downloaded. Build/tests/Windows acceptance pending.
+
+
+### Verified narration inventory refresh (2026-12-31)
+
+- Added synchronized `refreshInstalledVoicePacks` to the Windows Sherpa engine.
+- Publishes immutable capability/path snapshots atomically, preventing synthesis from mixing pre-refresh capabilities with post-refresh pack paths.
+- Re-discovers only exact eligible releases with one matching installed version directory, matching manifest and three verified non-symlink assets.
+- Missing/tampered assets are removed from the next inventory; multiple installed versions fail closed as ambiguous.
+- Added tests for discovery, removal refresh, ambiguous versions and asset tampering.
+- This is an engine primitive only. The app still supplies no production catalogue trust or runtime profile source and does not call refresh after install. The UI install switch remains disabled. Build/tests/Windows acceptance pending.
