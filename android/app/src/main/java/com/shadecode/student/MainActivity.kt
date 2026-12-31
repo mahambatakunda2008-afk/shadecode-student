@@ -743,6 +743,9 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     var upcomingExams by remember(session.userId) { mutableStateOf<List<NativeUpcomingExam>>(emptyList()) }
     var upcomingExamsLoading by remember(session.userId) { mutableStateOf(true) }
     var upcomingExamsOffline by remember(session.userId) { mutableStateOf(false) }
+    var streakSummary by remember(session.userId) { mutableStateOf<NativeStreakSummary?>(null) }
+    var streakLoading by remember(session.userId) { mutableStateOf(true) }
+    var streakUnavailable by remember(session.userId) { mutableStateOf(false) }
     var taskTitle by remember { mutableStateOf("") }
     var taskDescription by remember { mutableStateOf("") }
     var selectedTaskSubjectId by remember { mutableStateOf<String?>(null) }
@@ -795,6 +798,18 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     }
 
     LaunchedEffect(session.accessToken) {
+        streakLoading = true
+        streakUnavailable = false
+        try {
+            streakSummary = withContext(Dispatchers.IO) { api.loadStreakSummary(session) }
+        } catch (_: Exception) {
+            streakUnavailable = true
+        } finally {
+            streakLoading = false
+        }
+    }
+
+    LaunchedEffect(session.accessToken) {
         upcomingExamsLoading = true
         val cached = withContext(Dispatchers.IO) { store.readUpcomingExams(session.userId) }
         if (cached.isNotEmpty()) {
@@ -824,6 +839,36 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         item {
             Spacer(Modifier.height(18.dp)); Text("Good to see you.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(profile?.displayName ?: "Student", color = ShadePrimary, style = MaterialTheme.typography.titleLarge)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Study streak", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    when {
+                        streakLoading -> Text("Checking your study streak…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        streakUnavailable -> Text("Your streak could not sync. Other dashboard data is still available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else -> {
+                            val streak = streakSummary ?: NativeStreakSummary(0, 0, true)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("🔥", style = MaterialTheme.typography.headlineMedium)
+                                Column(Modifier.weight(1f)) {
+                                    Text("${streak.currentStreak} day${if (streak.currentStreak == 1) "" else "s"}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        if (streak.longestStreak > streak.currentStreak) "Personal best: ${streak.longestStreak} days" else if (streak.currentStreak > 0) "Your personal best run" else "Study today to start a new streak",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                Text(
+                                    if (streak.freezeAvailable) "Freeze ready" else "Freeze used",
+                                    color = if (streak.freezeAvailable) ShadePrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
         item { Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
