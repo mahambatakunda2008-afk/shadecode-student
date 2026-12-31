@@ -19,7 +19,7 @@ Deno.test("Cortex provider-attempt matches shared conformance scenarios", async 
           recordSuccess: () => trace.push("breaker:success"),
           recordFailure: (cooldownMs?: number) => trace.push(`breaker:failure:${cooldownMs ?? "default"}`),
         },
-        getTimeoutMs: () => scenario.timeoutMs ?? 50,
+        getTimeoutMs: () => ("timeoutMs" in scenario ? scenario.timeoutMs : 50),
         graceMs: 0,
         request: async (timeoutMs: number) => {
           trace.push(`request:${timeoutMs}`);
@@ -39,7 +39,7 @@ Deno.test("Cortex provider-attempt matches shared conformance scenarios", async 
         now: () => 1234,
       });
       assertEquals(result, scenario.expectedResult);
-      assertEquals(trace, scenario.expectedTrace);
+      assertEquals(trace, [...scenario.expectedTrace]);
     });
   }
 });
