@@ -143,12 +143,18 @@ A feature is **parity complete** only when:
 6. Automated tests pass and Android build/CI passes.
 7. Real-device smoke tests cover the user journey before a release claim.
 
-## Immediate next work
+## Latest-head verification update (2027-01-01)
 
-1. On commit `b2f300114b4d09239f1959202633248492ae6501`, CI run #12273 passed and Android emulator run #926 passed. The emulator workflow runs `:app:connectedDebugAndroidTest` after installing and launching the debug app; this includes the TXT/CSV/JSON/PDF FileProvider instrumentation test. Android App packaging run #5224 was still compiling instrumentation tests at the time of this audit update, so its final result remains pending.
-2. The topic-matching helper has unit coverage for case-insensitive exact/partial matches and blank/unrelated requests. A dedicated Compose end-to-end Dashboard → Learn topic-navigation test is still outstanding; do not describe the helper unit tests as an end-to-end test.
-3. Connect evidence-backed review suggestions and Cortex recommendations through the authenticated student-context contract after the canonical Cloudflare app origin is supplied by deployment configuration; do not hardcode a guessed hostname.
-4. Continue parity across Dashboard → Courses/subjects → Learn → Exam Hub/Exam Sim → Tasks/Focus → Progress, recording test evidence and commit SHAs.
+The current PR head is `60791a0327f9c7cd217d0cf5f3ac77e94db13cad`.
+
+- CI run #12274 passed on this head.
+- Android emulator smoke run #927 passed on this head: unit tests, debug APK build, native runtime architecture verification, and Pixel 6 emulator install/launch.
+- Android App packaging run #5225 passed on this head: project validation, unit tests, instrumentation-test compilation, debug APK build, emulator install/launch, signed release APK and Play Store AAB build, signature/package metadata verification, checksum generation and artifact uploads.
+- The signed release APK, AAB, debug APK and checksums are available from [workflow run #5225](https://github.com/mahambatakunda2008-afk/shadecode-student/actions/runs/53017269162). The release and checksum artifacts expire 2027-01-30; the debug artifact expires 2027-01-14.
+- The connected FileProvider instrumentation test covering TXT/CSV/JSON/PDF passed in emulator run #926 on earlier commit `b2f300114b4d09239f1959202633248492ae6501`. Run #5225 compiled the instrumentation tests but did not execute them on an emulator. Do not attribute the connected instrumentation pass to the latest head.
+- The topic-matching helper has unit coverage. A dedicated Compose end-to-end Dashboard → Learn navigation assertion remains outstanding.
+
+The previous “Immediate next work” checklist below is superseded by this update. Remaining parity and integration gaps are still listed above and are not considered complete.
 
 ## Explicit non-claims
 
