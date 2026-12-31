@@ -176,3 +176,12 @@ The engine still receives its approved release records and local voice metadata 
 - Added regression coverage that verifies a symlinked root is rejected without creating the pack directory in its target, and that a manifest with a mismatched pack identity fails verification.
 - Changes are committed on feat/windows-kmp-foundation in commits 99bd59612ce5fc0c79efb5c1d12adad71f3163cf and 9f886cb91cf73ef65cc566ee9111bf2a663566a6.
 - Current-head GitHub Actions lookup returned no workflow runs for the latest commit. Compilation, tests and Windows acceptance remain unverified for this checkpoint.
+
+
+### Concurrent-install and package-shape hardening (2026-12-31)
+
+- Added a process-wide per-pack coroutine mutex so independent installer instances cannot race while installing/updating the same voice-pack ID. Different pack IDs can still install independently.
+- Install verification now requires the exact expected directory contents (model, tokens, lexicon and manifest) and exact manifest key set. Unexpected files or extra manifest fields make the installation invalid.
+- Added regression tests for concurrent manager instances targeting the same pack and for unexpected files in an otherwise valid installation.
+- Commits: 4cdf84b4f82ebfb3c576c8c22e50b6e461b1009f and c807f9f77948aef4efc15ad3a9c5ded59fad666e.
+- These are source/test changes only. No current-head Actions run is available; compile/test validation and Windows filesystem acceptance remain pending.
