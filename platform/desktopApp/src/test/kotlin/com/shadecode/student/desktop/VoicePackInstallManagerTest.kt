@@ -219,6 +219,53 @@ internal class VoicePackInstallManagerTest {
         assertFalse(first == second)
     }
 
+    @Test
+    fun removesOnlySelectedVersionAndPreservesOtherInstalledVersions() = runBlocking {
+        val root = Files.createTempDirectory("shadecode-voice-remove-test")
+        val assets = mapOf(
+            VoicePackAsset.MODEL to "model".toByteArray(),
+            VoicePackAsset.TOKENS to "tokens".toByteArray(),
+            VoicePackAsset.LEXICON to "lexicon".toByteArray(),
+        )
+        val manager = VoicePackInstallManager(root) { uri, target, _ ->
+            Files.write(target, assets.getValue(VoicePackAsset.entries.first { uri.path.endsWith(it.fileName) }))
+        }
+        val firstRelease = release(assets)
+        val secondRelease = firstRelease.copy(version = "2.0.0")
+        val first = manager.install(firstRelease, locations(), licenceAccepted = true)
+        val second = manager.install(secondRelease, locations(), licenceAccepted = true)
+
+        assertTrue(manager.remove(firstRelease))
+        assertFalse(Files.exists(first))
+        assertTrue(manager.isVerifiedInstall(second, secondRelease))
+        assertFalse(manager.remove(firstRelease))
+    }
+
+    @Test
+    fun removalRejectsSymlinkedVersionDirectoryAndDoesNotTouchItsTarget() = runBlocking {
+        val parent = Files.createTempDirectory("shadecode-voice-remove-link-test")
+        val root = parent.resolve("voice-packs")
+        val packRoot = root.resolve("test-en")
+        val outside = parent.resolve("outside")
+        Files.createDirectories(packRoot)
+        Files.createDirectories(outside)
+        val release = release()
+        val manifest = java.util.Properties().apply {
+            setProperty("id", release.id)
+            setProperty("version", release.version)
+            setProperty("languageTag", release.languageTag)
+            setProperty("modelSha256", release.modelSha256)
+            setProperty("tokensSha256", release.tokensSha256)
+            setProperty("lexiconSha256", release.lexiconSha256)
+        }
+        Files.newOutputStream(outside.resolve("voice-pack.properties")).use { manifest.store(it, "fixture") }
+        Files.createSymbolicLink(packRoot.resolve(release.version), outside)
+        val manager = VoicePackInstallManager(root)
+
+        assertFailsWith<IllegalArgumentException> { manager.remove(release) }
+        assertTrue(Files.exists(outside.resolve("voice-pack.properties")))
+    }
+
     private fun locations() = mapOf(
         VoicePackAsset.MODEL to URI("https://assets.example.org/model.onnx"),
         VoicePackAsset.TOKENS to URI("https://assets.example.org/tokens.txt"),
