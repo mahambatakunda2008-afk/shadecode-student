@@ -96,6 +96,17 @@ Inspected the actual web dashboard chain:
 4. Align streak, goal, weak-area and export behavior without inventing metrics or treating local activity as server-confirmed mastery.
 5. Test cached, empty, error, offline and reconnect states on Android and web.
 
+
+### Authenticated review/Cortex contract traced
+
+The web dashboard requests `GET /api/cortex/student-context` with its authenticated browser session. The route also explicitly supports a native-style `Authorization: Bearer <Supabase access token>` request: it verifies JWT claims, resolves the learner's verified curriculum, and returns the scoped Cortex student context with `reviewSuggestions.items` and `reviewActivity.sessions`. The context is derived from learner-owned profile, Cortex memory, topic mastery and Cortex events under the authenticated Supabase client/RLS.
+
+The Android `NativeApi` currently targets only `BuildConfig.SUPABASE_URL` and has no configured ShadeCode application-origin field. Therefore it cannot safely call the Next.js route yet. Do not send this request to the Supabase REST base URL, and do not hardcode a guessed Cloudflare hostname.
+
+**Integration prerequisite:** provide the canonical Cloudflare Pages/custom-domain app origin as a build-time configuration (for example, a validated HTTPS `SHADECODE_APP_URL`), then add a bounded native GET client for `/api/cortex/student-context` with the current Supabase access token. Validate the origin, response schema version and account identity; keep review activity and suggestions account-scoped; fail closed to no review goal on 401/403/503; never persist raw tokens in logs. The native review launch must also create the same canonical review-session marker/event semantics used by web, rather than merely navigating to a topic.
+
+This is now a traced integration path, not an unknown backend contract. It remains unimplemented until the canonical app origin is supplied by the Cloudflare deployment configuration and the native response/launch behavior is tested.
+
 ## Priority implementation sequence
 
 ### P0. One shared navigation contract
