@@ -115,81 +115,57 @@ internal fun voicePackLicenceReviewCanBeAcknowledged(
 ): Boolean = modelLicenceAccepted && datasetLicenceAccepted
 
 @Composable
-private fun VoicePackLicenceReview(release: DesktopNarrationVoicePackRelease) {
+private fun VoicePackLicenceReview(
+    release: DesktopNarrationVoicePackRelease,
+    reviewStore: VoicePackLicenceReviewStore,
+) {
     val uriHandler = LocalUriHandler.current
     var modelAccepted by remember(release.id, release.version) { mutableStateOf(false) }
     var datasetAccepted by remember(release.id, release.version) { mutableStateOf(false) }
-    var acknowledged by remember(release.id, release.version) { mutableStateOf(false) }
-    val canAcknowledge = voicePackLicenceReviewCanBeAcknowledged(modelAccepted, datasetAccepted)
-
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    var record by remember(release.id, release.version) { mutableStateOf(runCatching { reviewStore.read(release) }.getOrNull()) }
+    var storageError by remember(release.id, release.version) { mutableStateOf<String?>(null) }
+    val acknowledged = record?.status == VoicePackLicenceReviewRecord.Status.ACKNOWLEDGED
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Licence and provenance review", style = MaterialTheme.typography.titleSmall)
         Text("Model licence: ${release.licenceName}", style = MaterialTheme.typography.bodySmall)
         Text(release.licenceSummary, style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = { runCatching { uriHandler.openUri(release.licenceUrl) } }) {
-            Text("Open model licence")
-        }
+        TextButton(onClick = { runCatching { uriHandler.openUri(release.licenceUrl) } }) { Text("Open model licence") }
         Text("Training dataset: ${release.datasetName}", style = MaterialTheme.typography.bodySmall)
         Text("Dataset licence: ${release.datasetLicenceName}", style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = { runCatching { uriHandler.openUri(release.datasetLicenceUrl) } }) {
-            Text("Open dataset licence")
-        }
-        TextButton(onClick = { runCatching { uriHandler.openUri(release.datasetProvenanceUrl) } }) {
-            Text("Open dataset provenance")
-        }
-        Text(
-            "Redistribution: ${if (release.redistributionAllowed) "permitted in catalogue metadata" else "not permitted"}. " +
-                "Commercial use: ${if (release.commercialUseAllowed) "permitted in catalogue metadata" else "not permitted"}.",
-            style = MaterialTheme.typography.bodySmall,
-        )
+        TextButton(onClick = { runCatching { uriHandler.openUri(release.datasetLicenceUrl) } }) { Text("Open dataset licence") }
+        TextButton(onClick = { runCatching { uriHandler.openUri(release.datasetProvenanceUrl) } }) { Text("Open dataset provenance") }
+        Text("Redistribution: ${if (release.redistributionAllowed) "permitted in catalogue metadata" else "not permitted"}. Commercial use: ${if (release.commercialUseAllowed) "permitted in catalogue metadata" else "not permitted"}.", style = MaterialTheme.typography.bodySmall)
         Text("Required attribution: ${release.attributionText.orEmpty()}", style = MaterialTheme.typography.bodySmall)
-
         Row {
-            Checkbox(
-                checked = modelAccepted,
-                onCheckedChange = {
-                    modelAccepted = it
-                    acknowledged = false
-                },
-            )
-            Text(
-                "I have read the model licence and understand its stated terms.",
-                modifier = Modifier.padding(top = 12.dp),
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Checkbox(checked = modelAccepted, onCheckedChange = { modelAccepted = it })
+            Text("I have read the model licence and understand its stated terms.", modifier = Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
         }
         Row {
-            Checkbox(
-                checked = datasetAccepted,
-                onCheckedChange = {
-                    datasetAccepted = it
-                    acknowledged = false
-                },
-            )
-            Text(
-                "I have read the dataset licence and provenance information.",
-                modifier = Modifier.padding(top = 12.dp),
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Checkbox(checked = datasetAccepted, onCheckedChange = { datasetAccepted = it })
+            Text("I have read the dataset licence and provenance information.", modifier = Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
         }
         OutlinedButton(
-            onClick = { acknowledged = true },
-            enabled = canAcknowledge && !acknowledged,
-        ) {
-            Text(if (acknowledged) "Review acknowledged for this session" else "Acknowledge licence review")
-        }
-        Text(
-            if (acknowledged) {
-                "Your review acknowledgement is temporary and is not saved as installation consent. No voice files have been downloaded."
-            } else {
-                "Both separate acknowledgements are required. This review does not grant rights, replace legal review or enable installation."
+            onClick = {
+                runCatching { reviewStore.acknowledge(release, modelAccepted, datasetAccepted) }
+                    .onSuccess { record = it; storageError = null }
+                    .onFailure { storageError = "Could not save this review on this device." }
             },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.secondary,
-        )
+            enabled = modelAccepted && datasetAccepted && !acknowledged,
+        ) { Text(if (acknowledged) "Review acknowledgement saved" else "Save licence review acknowledgement") }
+        if (acknowledged) {
+            Text("Saved locally for this release on ${java.time.Instant.ofEpochMilli(record!!.acknowledgedAtEpochMillis)}.", style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = {
+                runCatching { reviewStore.withdraw(release) }
+                    .onSuccess { record = it; modelAccepted = false; datasetAccepted = false; storageError = null }
+                    .onFailure { storageError = "Could not withdraw the saved review record." }
+            }) { Text("Withdraw saved acknowledgement") }
+        }
+        storageError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
+        Text(
+            if (acknowledged) "This local record documents review only. It is not legal consent, proof of rights or permission to download/install. You can withdraw it here."
+            else "Both separate acknowledgements are required. Saving records review only, not legal consent or installation permission.",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
     }
 }
 
@@ -197,6 +173,7 @@ private fun VoicePackLicenceReview(release: DesktopNarrationVoicePackRelease) {
 internal fun DesktopNarrationSettings(
     engine: DesktopNarrationEngine,
     catalogueSource: VoicePackCatalogueSource? = null,
+    licenceReviewStore: VoicePackLicenceReviewStore = remember { VoicePackLicenceReviewStore() },
 ) {
     val status = desktopNarrationSettingsStatus(engine.capabilities())
     var catalogue by remember(catalogueSource) {
@@ -277,7 +254,7 @@ internal fun DesktopNarrationSettings(
                 Text("${release.id} · ${release.version}", style = MaterialTheme.typography.bodyMedium)
                 Text("Language: ${release.languageTag}", style = MaterialTheme.typography.bodySmall)
                 Text("Format: ${release.modelFormat}", style = MaterialTheme.typography.bodySmall)
-                VoicePackLicenceReview(release)
+                VoicePackLicenceReview(release, licenceReviewStore)
             }
         }
         catalogue?.blockedReleases()?.forEach { (identity, blockers) ->
