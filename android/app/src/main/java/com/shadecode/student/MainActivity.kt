@@ -743,6 +743,9 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     var recentLessons by remember(session.userId) { mutableStateOf<List<NativeLessonEntity>>(emptyList()) }
     var recentLessonProgress by remember(session.userId) { mutableStateOf<Map<String, Float>>(emptyMap()) }
     var upcomingExams by remember(session.userId) { mutableStateOf<List<NativeUpcomingExam>>(emptyList()) }
+    var examPerformance by remember(session.userId) { mutableStateOf<NativeExamPerformanceSummary?>(null) }
+    var examPerformanceLoading by remember(session.userId) { mutableStateOf(true) }
+    var examPerformanceUnavailable by remember(session.userId) { mutableStateOf(false) }
     var upcomingExamsLoading by remember(session.userId) { mutableStateOf(true) }
     var upcomingExamsOffline by remember(session.userId) { mutableStateOf(false) }
     var streakSummary by remember(session.userId) { mutableStateOf<NativeStreakSummary?>(null) }
@@ -853,6 +856,18 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     }
 
     LaunchedEffect(session.accessToken) {
+        examPerformanceLoading = true
+        examPerformanceUnavailable = false
+        try {
+            examPerformance = withContext(Dispatchers.IO) { api.loadExamPerformanceSummary(session) }
+        } catch (_: Exception) {
+            examPerformanceUnavailable = true
+        } finally {
+            examPerformanceLoading = false
+        }
+    }
+
+    LaunchedEffect(session.accessToken) {
         upcomingExamsLoading = true
         val cached = withContext(Dispatchers.IO) { store.readUpcomingExams(session.userId) }
         if (cached.isNotEmpty()) {
@@ -882,6 +897,32 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         item {
             Spacer(Modifier.height(18.dp)); Text("Good to see you.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(profile?.displayName ?: "Student", color = ShadePrimary, style = MaterialTheme.typography.titleLarge)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Exam performance", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    when {
+                        examPerformanceLoading -> Text("Loading saved exam results…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        examPerformanceUnavailable -> Text("Exam results could not sync. No score has been estimated.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        examPerformance == null -> Text("No exam results saved yet. Complete or record an exam to see your performance here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else -> {
+                            val performance = examPerformance!!
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                Column {
+                                    Text("${performance.averagePercentage}%", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                    Text("Overall average", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("${performance.recentAveragePercentage}%", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                                    Text("Recent average", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            Text("${performance.examCount} saved exam result${if (performance.examCount == 1) "" else "s"}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
