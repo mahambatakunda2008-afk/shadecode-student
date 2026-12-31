@@ -151,7 +151,24 @@ internal fun StudentDestinationHost(
         },
         bottomBar = {
             if (!showCortexChat && !showNotifications && !showAnnouncements && !showSchoolMessages && !showStudentFinance && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
-                StudentBottomNavigation(selected = selected, onSelect = onSelectDestination)
+                StudentBottomNavigation(
+                    selected = selected,
+                    onSelect = onSelectDestination,
+                    onOpenExamSimulation = { showExamSimulation = true },
+                    onOpenDestination = { destination ->
+                        when (destination) {
+                            "tasks" -> showTasks = true
+                            "past-papers" -> showExamHub = true
+                            "virtual-lab" -> showVirtualLab = true
+                            "timetable" -> onSelectDestination(5)
+                            "extract" -> onSelectDestination(3)
+                            "profile" -> onSelectDestination(4)
+                            "cortex" -> showCortexChat = true
+                            "my-school-finance" -> showStudentFinance = true
+                            "school-messages" -> { showSchoolMessages = true; selectedConversationId = null }
+                        }
+                    },
+                )
             }
         },
     ) { padding ->
