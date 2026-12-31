@@ -27,7 +27,7 @@ describe("Cortex Learning Signal consumer", () => {
       event("verified-1", { correct: true, evidenceScore: 75, confidence: 80, responseSeconds: 42 }),
       event("aggregate", { correct: true, aggregateOnly: true }),
       event("self", { correct: true, selfAssessment: true }),
-      event("unscored", { confidence: 90, responseSeconds: 10 }),
+      event("unscored", { correct: null, confidence: 90, responseSeconds: 10 }),
       event("no-topic", { correct: true }, { topicId: undefined }),
     ], "2026-12-31T09:00:00.000Z");
 
