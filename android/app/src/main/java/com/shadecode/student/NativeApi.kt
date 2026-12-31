@@ -376,6 +376,25 @@ class NativeApi {
         }
     }
 
+    /** Read the canonical Cortex streak record. Updates remain owned by the learning event pipeline. */
+    fun loadStreakSummary(session: NativeSession): NativeStreakSummary {
+        val rows = JSONArray(
+            request(
+                "GET",
+                "/rest/v1/cortex_memory?select=current_streak,longest_streak,streak_freeze_week&user_id=eq.${session.userId}&limit=1",
+                accessToken = session.accessToken,
+            )
+        )
+        val memory = rows.optJSONObject(0)
+        val current = memory?.optInt("current_streak", 0)?.coerceAtLeast(0) ?: 0
+        val longest = memory?.optInt("longest_streak", 0)?.coerceAtLeast(current) ?: current
+        val freezeWeek = memory?.optString("streak_freeze_week")?.takeIf { it.isNotBlank() && it != "null" }
+        val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+        val weekFields = java.time.temporal.WeekFields.ISO
+        val currentWeek = "${today.get(weekFields.weekBasedYear())}-W${today.get(weekFields.weekOfWeekBasedYear()).toString().padStart(2, '0')}"
+        return NativeStreakSummary(current, longest, freezeWeek != currentWeek)
+    }
+
     fun loadUpcomingExams(session: NativeSession): List<NativeUpcomingExam> {
         val today = java.time.LocalDate.now(java.time.ZoneId.systemDefault()).toString()
         val rows = JSONArray(
@@ -989,6 +1008,7 @@ data class NativeCortexAiHealth(
 
 data class NativeTask(val id: String, val subjectId: String, val title: String, val description: String, val dueDate: String?, val completed: Boolean)
 data class NativeUpcomingExam(val id: String, val subject: String, val examDate: String)
+data class NativeStreakSummary(val currentStreak: Int, val longestStreak: Int, val freezeAvailable: Boolean)
 
 data class NativeSession(val accessToken: String, val refreshToken: String, val userId: String, val email: String)
 
