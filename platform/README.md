@@ -200,3 +200,12 @@ Added an injected HTTPS catalogue source with redirect rejection, timeouts, boun
 - The acknowledgement is not persisted and is explicitly not installation consent. Changing the release identity resets it.
 - Voice installation remains disabled, including for eligible catalogue entries. No model assets are downloaded.
 - Added a focused test for the independent acknowledgement gate. Current-head compilation, tests and Windows UI acceptance remain pending.
+
+
+### Durable and revocable narration licence-review record (2026-12-31)
+
+- Added a local-only record scoped to exact voice-pack ID/version and exact model/dataset licence and provenance URLs.
+- Stores separate model and dataset acknowledgements, timestamp and acknowledged/withdrawn status. No learner identity, account ID, email or device ID is stored.
+- Uses same-directory temporary files and atomic replacement; validates schema and release/document identity; rejects symlinked storage roots and record files.
+- Learners can withdraw the saved review acknowledgement. Withdrawal is durable; a new review can be recorded later. New versions/document references do not inherit the old acknowledgement.
+- This is review history, not legal consent or permission to download/install. Installation remains disabled. Current-head build, tests and Windows acceptance remain pending.
