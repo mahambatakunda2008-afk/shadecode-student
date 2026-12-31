@@ -198,6 +198,40 @@ class NativeStore(private val context: Context) {
         }.getOrNull()
     }
 
+    /** Cache upcoming exam snapshots separately for each learner account. */
+    suspend fun saveUpcomingExams(accountId: String, exams: List<NativeUpcomingExam>) {
+        if (accountId.isBlank()) return
+        val encoded = JSONArray().apply {
+            exams.take(5).forEach { exam ->
+                put(
+                    JSONObject()
+                        .put("id", exam.id)
+                        .put("subject", exam.subject)
+                        .put("examDate", exam.examDate),
+                )
+            }
+        }.toString()
+        context.nativeStore.edit { it[stringPreferencesKey("cached_upcoming_exams_$accountId")] = encoded }
+    }
+
+    suspend fun readUpcomingExams(accountId: String): List<NativeUpcomingExam> {
+        if (accountId.isBlank()) return emptyList()
+        val encoded = context.nativeStore.data.first()[stringPreferencesKey("cached_upcoming_exams_$accountId")]
+            ?: return emptyList()
+        return runCatching {
+            val rows = JSONArray(encoded)
+            buildList {
+                for (index in 0 until rows.length()) {
+                    val row = rows.optJSONObject(index) ?: continue
+                    val id = row.optString("id").takeIf { it.isNotBlank() } ?: continue
+                    val subject = row.optString("subject").takeIf { it.isNotBlank() } ?: continue
+                    val date = row.optString("examDate").takeIf { it.matches(Regex("^\\\\d{4}-\\\\d{2}-\\\\d{2}.*$")) } ?: continue
+                    add(NativeUpcomingExam(id, subject, date))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
     /** Cache task snapshots per account so offline reads never cross learner boundaries. */
     suspend fun saveTasks(accountId: String, tasks: List<NativeTask>) {
         val encoded = JSONArray()
