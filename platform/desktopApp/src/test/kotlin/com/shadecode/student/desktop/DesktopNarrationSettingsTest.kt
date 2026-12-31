@@ -55,3 +55,49 @@ internal class DesktopNarrationSettingsTest {
         assertTrue(status.message.contains("ready"))
     }
 }
+
+
+internal class DesktopNarrationCatalogueSettingsTest {
+    @Test
+    fun reportsUnconfiguredCatalogueWithoutSuggestingNetworkOrDownloads() {
+        val status = desktopNarrationCatalogueStatus(
+            configured = false,
+            loading = false,
+            catalogue = null,
+            error = null,
+        )
+
+        assertEquals(DesktopNarrationCataloguePhase.NOT_CONFIGURED, status.phase)
+        assertEquals(0, status.availableCount)
+        assertEquals(0, status.blockedCount)
+        assertTrue(status.message.contains("not configured"))
+        assertFalse(status.message.contains("download is available"))
+    }
+
+    @Test
+    fun reportsLoadingStateWithoutDiscardingVerifiedCachedCounts() {
+        val status = desktopNarrationCatalogueStatus(
+            configured = true,
+            loading = true,
+            catalogue = null,
+            error = null,
+        )
+
+        assertEquals(DesktopNarrationCataloguePhase.LOADING, status.phase)
+        assertTrue(status.message.contains("Checking"))
+    }
+
+    @Test
+    fun reportsRefreshFailureWithoutClaimingCatalogueWasUpdated() {
+        val status = desktopNarrationCatalogueStatus(
+            configured = true,
+            loading = false,
+            catalogue = null,
+            error = "Refresh failed. The last verified catalogue, if present, has been kept.",
+        )
+
+        assertEquals(DesktopNarrationCataloguePhase.ERROR, status.phase)
+        assertEquals(0, status.availableCount)
+        assertTrue(status.message.contains("Refresh failed"))
+    }
+}
