@@ -191,3 +191,12 @@ Added an injected HTTPS catalogue source with redirect rejection, timeouts, boun
 - Eligible releases and blocked metadata are displayed separately. Voice installation remains disabled and no release is installed from catalogue metadata alone.
 - The shipped app intentionally injects no endpoint and an empty trust store. The panel clearly reports that the catalogue is not configured; no production key, endpoint or voice has been fabricated.
 - Added status-state tests. Current-head compilation, test execution and Windows UI acceptance remain pending.
+
+
+### Learner-facing narration licence review (2026-12-31)
+
+- Eligible voice releases now show model licence, dataset licence, dataset provenance, attribution and the catalogue's redistribution/commercial-use declarations.
+- Learners can open the source documents and must acknowledge model and dataset terms separately before the panel records a session-only review acknowledgement.
+- The acknowledgement is not persisted and is explicitly not installation consent. Changing the release identity resets it.
+- Voice installation remains disabled, including for eligible catalogue entries. No model assets are downloaded.
+- Added a focused test for the independent acknowledgement gate. Current-head compilation, tests and Windows UI acceptance remain pending.
