@@ -202,3 +202,10 @@ Added `VoicePackCatalogueSource` as an injected retrieval boundary. The applicat
 The Windows narration settings panel now accepts an injected `VoicePackCatalogueSource`. When an endpoint and reviewed trust store are supplied by a future application release, the panel re-verifies any cached envelope on startup and offers an explicit refresh action. It displays eligible release metadata and blocked-release reasons separately. Refresh work runs on the IO dispatcher; failed refreshes leave the last verified cache untouched and show a bounded, non-sensitive message.
 
 The current application wiring deliberately supplies **no endpoint and an empty trust store**. The UI therefore reports that the catalogue is not configured and keeps refresh disabled. This is intentional: no production public key, private signing key, endpoint or production voice is being invented or embedded. Voice installation remains disabled even when metadata is displayed; the production trust release, legal review and explicit model-licence consent UI are still required. Current-head compilation, automated tests and Windows UI acceptance remain pending.
+
+
+## Learner-facing voice licence review (2026-12-31)
+
+Eligible signed-catalogue entries now expose a separate review panel for model licence, dataset licence and dataset provenance. The learner can open each HTTPS source, inspect the model licence summary, redistribution/commercial-use declarations and required attribution, then acknowledge the model and dataset terms independently. Both acknowledgements are required before the panel records a session-only review acknowledgement.
+
+This is deliberately **not installation consent** and is not persisted as a legal record. Changing the release identity resets the acknowledgement. The installation control remains disabled for every catalogue state, including eligible metadata, until production trust, independent legal review, approved voice assets and a separately reviewed durable consent/install flow are shipped. No model assets are downloaded by this panel. Current-head compilation, UI interaction tests and Windows acceptance remain pending.
