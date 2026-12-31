@@ -71,7 +71,7 @@ internal class DesktopNarrationCatalogueSettingsTest {
         assertEquals(0, status.availableCount)
         assertEquals(0, status.blockedCount)
         assertTrue(status.message.contains("not configured"))
-        assertFalse(status.message.contains("download is available"))
+        assertTrue(status.message.contains("No network request"))
     }
 
     @Test
