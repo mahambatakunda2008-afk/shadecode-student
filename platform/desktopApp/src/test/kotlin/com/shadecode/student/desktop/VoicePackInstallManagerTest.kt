@@ -1,10 +1,14 @@
 package com.shadecode.student.desktop
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -111,6 +115,57 @@ internal class VoicePackInstallManagerTest {
             setProperty("id", "different-pack")
         }
         Files.newOutputStream(manifest).use { properties.store(it, "tampered fixture") }
+
+        assertFalse(manager.isVerifiedInstall(installed, release))
+    }
+
+    @Test
+    fun concurrentManagersSerializeInstallationForTheSamePack() = runBlocking {
+        val root = Files.createTempDirectory("shadecode-voice-concurrent-test")
+        val assets = mapOf(
+            VoicePackAsset.MODEL to "model".toByteArray(),
+            VoicePackAsset.TOKENS to "tokens".toByteArray(),
+            VoicePackAsset.LEXICON to "lexicon".toByteArray(),
+        )
+        val activeFetches = AtomicInteger()
+        val maximumConcurrentFetches = AtomicInteger()
+        val downloader: suspend (URI, Path, Long) -> Unit = { uri, target, _ ->
+            val active = activeFetches.incrementAndGet()
+            maximumConcurrentFetches.updateAndGet { current -> maxOf(current, active) }
+            try {
+                delay(25)
+                Files.write(target, assets.getValue(VoicePackAsset.entries.first { uri.path.endsWith(it.fileName) }))
+            } finally {
+                activeFetches.decrementAndGet()
+            }
+        }
+        val firstManager = VoicePackInstallManager(root, downloader)
+        val secondManager = VoicePackInstallManager(root, downloader)
+        val release = release(assets)
+
+        val installed = listOf(
+            async { firstManager.install(release, locations(), licenceAccepted = true) },
+            async { secondManager.install(release, locations(), licenceAccepted = true) },
+        ).awaitAll()
+
+        assertEquals(1, maximumConcurrentFetches.get())
+        assertTrue(installed.all { firstManager.isVerifiedInstall(it, release) })
+    }
+
+    @Test
+    fun rejectsUnexpectedFilesInAnOtherwiseValidPack() = runBlocking {
+        val root = Files.createTempDirectory("shadecode-voice-extra-file-test")
+        val assets = mapOf(
+            VoicePackAsset.MODEL to "model".toByteArray(),
+            VoicePackAsset.TOKENS to "tokens".toByteArray(),
+            VoicePackAsset.LEXICON to "lexicon".toByteArray(),
+        )
+        val release = release(assets)
+        val manager = VoicePackInstallManager(root) { uri, target, _ ->
+            Files.write(target, assets.getValue(VoicePackAsset.entries.first { uri.path.endsWith(it.fileName) }))
+        }
+        val installed = manager.install(release, locations(), licenceAccepted = true)
+        Files.write(installed.resolve("unexpected.bin"), byteArrayOf(1, 2, 3))
 
         assertFalse(manager.isVerifiedInstall(installed, release))
     }
