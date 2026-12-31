@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.net.HttpURLConnection
 import java.net.URI
 import java.nio.file.Files
@@ -14,6 +16,7 @@ import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import java.util.Properties
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 internal enum class VoicePackAsset(val fileName: String, val maximumBytes: Long) {
     MODEL("model.onnx", 512L * 1024 * 1024),
@@ -49,6 +52,9 @@ internal class VoicePackInstallManager(
         require(packRoot.startsWith(root)) { "Voice-pack identity escapes the installation directory." }
         val destination = packRoot.resolve(release.version).normalize()
         require(destination.startsWith(packRoot)) { "Voice-pack version escapes its installation directory." }
+        // A process-wide per-pack lock serializes installs even when separate
+        // manager instances are created by independent UI actions.
+        installLock(packRoot).withLock {
         // Check existing path components before creating descendants. Creating
         // packRoot first would follow a symlinked root and write outside the
         // application data directory before the later check could reject it.
@@ -121,6 +127,7 @@ internal class VoicePackInstallManager(
         } finally {
             if (Files.exists(staging, LinkOption.NOFOLLOW_LINKS)) deleteTree(staging)
         }
+        }
     }
 
     fun isVerifiedInstall(directory: Path, release: DesktopNarrationVoicePackRelease): Boolean {
@@ -137,13 +144,22 @@ internal class VoicePackInstallManager(
         val properties = runCatching {
             Properties().also { value -> Files.newInputStream(manifest).use(value::load) }
         }.getOrNull() ?: return false
-        val manifestMatches = properties.getProperty("id") == release.id &&
+        val expectedManifestKeys = setOf(
+            "id", "version", "languageTag", "modelSha256", "tokensSha256", "lexiconSha256",
+        )
+        val actualManifestKeys = properties.stringPropertyNames()
+        val manifestMatches = actualManifestKeys == expectedManifestKeys &&
+            properties.getProperty("id") == release.id &&
             properties.getProperty("version") == release.version &&
             properties.getProperty("languageTag") == release.languageTag &&
             properties.getProperty("modelSha256") == release.modelSha256 &&
             properties.getProperty("tokensSha256") == release.tokensSha256 &&
             properties.getProperty("lexiconSha256") == release.lexiconSha256
-        return manifestMatches && expected.all { (asset, hash) ->
+        val expectedFiles = expected.keys.map { it.fileName }.toSet() + "voice-pack.properties"
+        val actualFiles = runCatching {
+            Files.list(directory).use { paths -> paths.map { it.fileName.toString() }.toList().toSet() }
+        }.getOrNull() ?: return false
+        return manifestMatches && actualFiles == expectedFiles && expected.all { (asset, hash) ->
             val file = directory.resolve(asset.fileName)
             Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) &&
                 !Files.isSymbolicLink(file) &&
@@ -224,10 +240,17 @@ internal class VoicePackInstallManager(
         }
     }
 
+    private fun installLock(packRoot: Path): Mutex =
+        INSTALL_LOCKS.computeIfAbsent(packRoot) { Mutex() }
+
     private fun deleteTree(path: Path) {
         if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return
         Files.walk(path).use { paths ->
             paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
         }
+    }
+
+    private companion object {
+        val INSTALL_LOCKS = ConcurrentHashMap<Path, Mutex>()
     }
 }
