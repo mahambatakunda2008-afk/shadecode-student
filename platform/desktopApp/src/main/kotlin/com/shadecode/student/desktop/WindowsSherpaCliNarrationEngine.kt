@@ -33,46 +33,73 @@ internal class WindowsSherpaCliNarrationEngine(
     private val tempRoot = temporaryDirectory.toAbsolutePath().normalize()
     private val executable = runtimeRoot.resolve(EXECUTABLE_NAME)
 
-    private val declaredVoicePacks = voicePacks.associateBy { it.id }.also {
-        require(it.size == voicePacks.size) { "Voice-pack IDs must be unique." }
-    }
-
-    private val approvedReleases = DesktopNarrationVoicePackCatalogue(voicePackReleases)
-        .availableReleases()
-        .associateBy { it.id }
-
+    private var declaredVoicePacks: Map<String, DesktopNarrationVoicePack> = emptyMap()
+    private var approvedReleases: Map<String, DesktopNarrationVoicePackRelease> = emptyMap()
     private val runtimeAvailable = isWindows && runtimeVerifier(runtimeRoot)
 
-    private val installedVoicePacks: Map<String, ResolvedVoicePack> =
-        if (runtimeAvailable) {
-            declaredVoicePacks.mapNotNull { (id, voicePack) ->
-                val release = approvedReleases[id] ?: return@mapNotNull null
-                if (release.languageTag != voicePack.languageTag || release.modelFormat != "vits") {
-                    return@mapNotNull null
+    @Volatile
+    private var installedVoicePacks: Map<String, ResolvedVoicePack> = emptyMap()
+
+    @Volatile
+    private var capabilitiesSnapshot = DesktopNarrationCapabilities(
+        runtimeId = RUNTIME_ID,
+        offline = runtimeAvailable,
+        supportedLanguageTags = emptySet(),
+        installedVoicePackIds = emptySet(),
+    )
+
+    init {
+        refreshInstalledVoicePacks(voicePacks, voicePackReleases, defaultVoicePackIdsByLanguage)
+    }
+
+    /**
+     * Rebuilds the in-memory voice inventory from caller-supplied profiles and
+     * authenticated release records. Each profile must resolve to exactly one
+     * installed version directory; ambiguous multi-version installs fail closed.
+     *
+     * The caller must obtain releases from the signed catalogue and profiles
+     * from a separately reviewed model-runtime profile source. This method
+     * never trusts the install manifest alone: it rechecks the signed hashes.
+     */
+    @Synchronized
+    fun refreshInstalledVoicePacks(
+        voicePacks: Collection<DesktopNarrationVoicePack>,
+        voicePackReleases: Collection<DesktopNarrationVoicePackRelease>,
+        defaultVoicePackIdsByLanguage: Map<String, String> = emptyMap(),
+    ): DesktopNarrationCapabilities {
+        val profiles = voicePacks.associateBy { it.id }.also {
+            require(it.size == voicePacks.size) { "Voice-pack IDs must be unique." }
+        }
+        val eligible = DesktopNarrationVoicePackCatalogue(voicePackReleases).availableReleases()
+        val refreshed = if (runtimeAvailable) {
+            profiles.mapNotNull { (id, profile) ->
+                val candidates = eligible.filter { release ->
+                    release.id == id &&
+                        release.languageTag == profile.languageTag &&
+                        release.modelFormat == "vits" &&
+                        Files.isDirectory(voicePacksRoot.resolve(id).resolve(release.version), LinkOption.NOFOLLOW_LINKS)
                 }
-                resolveInstalledVoicePack(voicePack, release)?.let { id to it }
+                // More than one installed version is ambiguous until a
+                // version-selection policy is explicitly approved.
+                val release = candidates.singleOrNull() ?: return@mapNotNull null
+                resolveInstalledVoicePack(profile, release)?.let { id to (release to it) }
             }.toMap()
         } else {
             emptyMap()
         }
-
-    private val capabilitiesSnapshot: DesktopNarrationCapabilities
-
-    init {
         require(defaultVoicePackIdsByLanguage.all { (languageTag, voicePackId) ->
-            declaredVoicePacks[voicePackId]?.languageTag == languageTag
+            profiles[voicePackId]?.languageTag == languageTag
         }) {
             "Every default voice pack must be declared for its own language."
         }
-
-        val supportedLanguages = installedVoicePacks.values
-            .map { it.metadata.languageTag }
-            .toSet()
-        val installedIds = installedVoicePacks.keys
+        val supportedLanguages = refreshed.values.map { it.second.metadata.languageTag }.toSet()
+        val installedIds = refreshed.keys
         val installedDefaults = defaultVoicePackIdsByLanguage.filter { (languageTag, voicePackId) ->
             languageTag in supportedLanguages && voicePackId in installedIds
         }
-
+        declaredVoicePacks = profiles
+        approvedReleases = refreshed.mapValues { it.value.first }
+        installedVoicePacks = refreshed.mapValues { it.value.second }
         capabilitiesSnapshot = DesktopNarrationCapabilities(
             runtimeId = RUNTIME_ID,
             offline = runtimeAvailable,
@@ -80,6 +107,7 @@ internal class WindowsSherpaCliNarrationEngine(
             installedVoicePackIds = installedIds,
             defaultVoicePackIdsByLanguage = installedDefaults,
         )
+        return capabilitiesSnapshot
     }
 
     override fun capabilities(): DesktopNarrationCapabilities = capabilitiesSnapshot
