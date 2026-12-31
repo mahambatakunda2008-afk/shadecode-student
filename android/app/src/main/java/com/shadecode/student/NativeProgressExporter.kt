@@ -24,14 +24,14 @@ internal data class NativeProgressExportData(
 internal object NativeProgressExporter {
     fun createShareIntent(context: Context, data: NativeProgressExportData, format: NativeProgressExportFormat): Intent {
         val directory = File(context.cacheDir, "exports").apply { mkdirs() }
-        val file = File(directory, "shadecode-progress-\${System.currentTimeMillis()}.\${format.extension}")
+        val file = File(directory, "shadecode-progress-${System.currentTimeMillis()}.${format.extension}")
         when (format) {
             NativeProgressExportFormat.TXT -> file.writeText(asText(data), Charsets.UTF_8)
             NativeProgressExportFormat.CSV -> file.writeText(asCsv(data), Charsets.UTF_8)
             NativeProgressExportFormat.JSON -> file.writeText(asJson(data), Charsets.UTF_8)
             NativeProgressExportFormat.PDF -> writePdf(file, data)
         }
-        val uri = FileProvider.getUriForFile(context, "\${context.packageName}.files", file)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         return Intent(Intent.ACTION_SEND).apply {
             type = format.mimeType
             putExtra(Intent.EXTRA_SUBJECT, "ShadeCode Student progress summary")
@@ -43,30 +43,30 @@ internal object NativeProgressExporter {
 
     private fun asText(data: NativeProgressExportData): String = buildString {
         appendLine("ShadeCode Student progress summary")
-        appendLine("Learner: \${data.learner}")
-        appendLine("Generated: \${data.generatedAt}")
+        appendLine("Learner: ${data.learner}")
+        appendLine("Generated: ${data.generatedAt}")
         appendLine()
-        appendLine("Weekly focused study: \${data.weeklyFocusMinutes} minutes")
+        appendLine("Weekly focused study: ${data.weeklyFocusMinutes} minutes")
         data.weeklyGoalMinutes?.let { appendLine("Weekly goal: $it minutes") }
         appendLine()
         appendLine("Subjects")
         if (data.subjects.isEmpty()) appendLine("No subjects available.")
-        data.subjects.forEach { appendLine("\${it.name}: \${it.completedLessons}/\${it.totalLessons} lessons completed") }
+        data.subjects.forEach { appendLine("${it.name}: ${it.completedLessons}/${it.totalLessons} lessons completed") }
         appendLine()
         appendLine("Upcoming exams")
         if (data.upcomingExams.isEmpty()) appendLine("No upcoming exams scheduled.")
-        data.upcomingExams.forEach { appendLine("\${it.subject}: \${it.examDate}") }
+        data.upcomingExams.forEach { appendLine("${it.subject}: ${it.examDate}") }
     }
 
-    private fun csv(value: String): String = "\\"\${value.replace("\\"", "\\"\\"")}\\""
+    private fun csv(value: String): String = "\\"${value.replace("\\"", "\\"\\"")}\\""
     private fun asCsv(data: NativeProgressExportData): String = buildString {
         appendLine("section,item,value")
-        appendLine("learner,\${csv(data.learner)},")
-        appendLine("generated_at,\${csv(data.generatedAt)},")
-        appendLine("weekly_focus_minutes,\${data.weeklyFocusMinutes},")
+        appendLine("learner,${csv(data.learner)},")
+        appendLine("generated_at,${csv(data.generatedAt)},")
+        appendLine("weekly_focus_minutes,${data.weeklyFocusMinutes},")
         data.weeklyGoalMinutes?.let { appendLine("weekly_goal_minutes,$it,") }
-        data.subjects.forEach { appendLine("subject,\${csv(it.name)},\${csv("\${it.completedLessons}/\${it.totalLessons} lessons completed")}") }
-        data.upcomingExams.forEach { appendLine("upcoming_exam,\${csv(it.subject)},\${csv(it.examDate)}") }
+        data.subjects.forEach { appendLine("subject,${csv(it.name)},${csv("${it.completedLessons}/${it.totalLessons} lessons completed")}") }
+        data.upcomingExams.forEach { appendLine("upcoming_exam,${csv(it.subject)},${csv(it.examDate)}") }
     }
 
     private fun asJson(data: NativeProgressExportData): String {
@@ -111,20 +111,20 @@ internal object NativeProgressExporter {
             }
         }
         drawLine("ShadeCode Student progress summary", heading, 30f)
-        drawLine("Learner: \${data.learner}")
-        drawLine("Generated: \${data.generatedAt}")
+        drawLine("Learner: ${data.learner}")
+        drawLine("Generated: ${data.generatedAt}")
         y += 10f
         drawLine("Weekly study", section, 23f)
-        drawLine("Focused study: \${data.weeklyFocusMinutes} minutes")
+        drawLine("Focused study: ${data.weeklyFocusMinutes} minutes")
         data.weeklyGoalMinutes?.let { drawLine("Weekly goal: $it minutes") }
         y += 8f
         drawLine("Subjects", section, 23f)
         if (data.subjects.isEmpty()) drawLine("No subjects available.")
-        data.subjects.forEach { drawLine("\${it.name}: \${it.completedLessons}/\${it.totalLessons} lessons completed") }
+        data.subjects.forEach { drawLine("${it.name}: ${it.completedLessons}/${it.totalLessons} lessons completed") }
         y += 8f
         drawLine("Upcoming exams", section, 23f)
         if (data.upcomingExams.isEmpty()) drawLine("No upcoming exams scheduled.")
-        data.upcomingExams.forEach { drawLine("\${it.subject}: \${it.examDate}") }
+        data.upcomingExams.forEach { drawLine("${it.subject}: ${it.examDate}") }
         document.finishPage(page)
         FileOutputStream(file).use { document.writeTo(it) }
         document.close()
