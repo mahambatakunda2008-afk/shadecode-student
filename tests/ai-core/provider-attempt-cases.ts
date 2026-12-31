@@ -30,6 +30,12 @@ export const providerAttemptConformanceCases = [
     expectedTrace: ["policy:allow", "breaker:check", "request:50", "breaker:failure:900", "failure:provider exploded:1234"],
   },
   {
+    name: "does not count caller cancellation as a provider failure",
+    mode: "caller-cancel",
+    expectedResult: null,
+    expectedTrace: ["policy:allow", "breaker:check", "cancelled"],
+  },
+  {
     name: "bounds a provider request that never settles",
     mode: "timeout",
     timeoutMs: 1,
