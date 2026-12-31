@@ -35,7 +35,7 @@ export async function runWithHardTimeout<T>(
     if (!externalSignal) return;
     onExternalAbort = () => {
       controller.abort(externalSignal.reason);
-      resolve({ timedOut: false, cancelled: true });
+      resolve({ cancelled: true });
     };
     externalSignal.addEventListener("abort", onExternalAbort, { once: true });
   });
