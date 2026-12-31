@@ -1,5 +1,3 @@
-import { ProviderRequestError } from "../../src/lib/ai-core/provider-error";
-
 export const retryConformanceCases = [
   { name: "retries a transient provider failure then returns the successful value", mode: "transient-then-success", expected: "answer", expectedTrace: ["attempt:1", "sleep:100", "attempt:2"] },
   { name: "does not retry a permanent application failure", mode: "permanent", expected: "permanent-error", expectedTrace: ["attempt:1"] },
@@ -10,7 +8,7 @@ export const retryConformanceCases = [
 ] as const;
 
 export function makeRetryScenarioError(mode: string): Error {
-  if (mode === "retry-after") return new ProviderRequestError("busy", 750);
+  if (mode === "retry-after") return Object.assign(new Error("busy"), { retryAfterMs: 750 });
   if (mode === "permanent") return new Error("bad request");
   return Object.assign(new Error("temporarily unavailable"), { status: 503 });
 }
