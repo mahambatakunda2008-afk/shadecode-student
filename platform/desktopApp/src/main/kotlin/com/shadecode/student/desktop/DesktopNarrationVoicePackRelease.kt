@@ -17,6 +17,12 @@ internal data class DesktopNarrationVoicePackRelease(
     val modelSha256: String,
     val tokensSha256: String,
     val lexiconSha256: String,
+    val modelUrl: String = "",
+    val modelSizeBytes: Long = 0,
+    val tokensUrl: String = "",
+    val tokensSizeBytes: Long = 0,
+    val lexiconUrl: String = "",
+    val lexiconSizeBytes: Long = 0,
     val licenceName: String,
     val licenceUrl: String,
     val licenceSummary: String,
@@ -38,6 +44,12 @@ internal data class DesktopNarrationVoicePackRelease(
         if (!modelSha256.matches(SHA256)) add("Model SHA-256 is missing or malformed.")
         if (!tokensSha256.matches(SHA256)) add("Tokens SHA-256 is missing or malformed.")
         if (!lexiconSha256.matches(SHA256)) add("Lexicon SHA-256 is missing or malformed.")
+        if (!isSafeAssetUrl(modelUrl)) add("Model asset URL must be absolute HTTPS without credentials or fragments.")
+        if (!isSafeAssetUrl(tokensUrl)) add("Tokens asset URL must be absolute HTTPS without credentials or fragments.")
+        if (!isSafeAssetUrl(lexiconUrl)) add("Lexicon asset URL must be absolute HTTPS without credentials or fragments.")
+        if (modelSizeBytes !in 1..(512L * 1024 * 1024)) add("Model asset size is missing or exceeds its limit.")
+        if (tokensSizeBytes !in 1..(16L * 1024 * 1024)) add("Tokens asset size is missing or exceeds its limit.")
+        if (lexiconSizeBytes !in 1..(64L * 1024 * 1024)) add("Lexicon asset size is missing or exceeds its limit.")
         if (licenceName.isBlank()) add("Model licence name is missing.")
         if (!isHttpsUrl(licenceUrl)) add("Model licence URL must use HTTPS.")
         if (licenceSummary.isBlank()) add("Model licence summary is missing.")
@@ -57,6 +69,11 @@ internal data class DesktopNarrationVoicePackRelease(
             "Voice pack '$id' is not eligible for production: ${blockers.joinToString(" ")}"
         }
     }
+
+    private fun isSafeAssetUrl(value: String): Boolean = runCatching {
+        val uri = URI(value)
+        uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.fragment == null
+    }.getOrDefault(false)
 
     private fun isHttpsUrl(value: String): Boolean = runCatching {
         val uri = URI(value)
