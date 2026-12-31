@@ -195,7 +195,7 @@ private fun VoicePackInstallAction(
                     val installedPath = withContext(Dispatchers.IO) {
                         installer.install(release.id, release.version)
                     }
-                    result = "Verified voice pack installed at $installedPath. Restart the app before expecting the narration engine to discover newly installed assets."
+                    result = "Verified voice-pack files installed at $installedPath. Playback remains unavailable until the narration engine receives approved release metadata and a runtime activation path; restarting alone may not be sufficient."
                 } catch (failure: Exception) {
                     result = "Installation blocked: ${failure.message ?: "eligibility or asset verification failed"}"
                 } finally {
