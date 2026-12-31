@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Compare the existing Student recommendation stream with ShadeCode Cortex Learning Signals before considering any future integration. This is an evaluation instrument, not a replacement recommendation engine.
+Compare Student's existing revision recommendations with ShadeCode Cortex Learning Signals before considering any future integration. This is an evaluation instrument, not a replacement recommendation engine.
 
 ## Boundary
 
@@ -14,17 +14,21 @@ Compare the existing Student recommendation stream with ShadeCode Cortex Learnin
 
 ## Comparison method
 
-`evaluateRecommendationShadow(existing, cortexReport)` compares normalized existing recommendation titles against Cortex skill IDs. Only exact normalized matches count as overlap. This conservative first pass intentionally avoids claiming semantic equivalence from similar wording.
+`evaluateRecommendationShadow(existingRecommendations, cortexReport)` compares only Student recommendations with `type: "revision"` against Cortex skill labels. Lesson, exam-practice and general study-action items are excluded because they are different recommendation domains.
+
+Matching uses exact normalized display-label identity. It does not compare ephemeral Student recommendation IDs or generated weak-area UUIDs, and it does not infer semantic similarity from different wording.
 
 The output contains:
-- counts for each stream;
-- exact identity matches;
-- existing-only titles;
+- counts for the comparable revision and Cortex streams;
+- exact normalized label matches;
+- Student-only revision titles;
 - Cortex-only candidates;
 - a descriptive overlap ratio, or `null` when both streams are empty;
 - explicit interpretation limitations.
 
 ## Important limitations
+
+Student currently exposes display labels rather than stable curriculum topic keys in its recommendation contract. Label matching is therefore a conservative temporary bridge, not canonical identity. A future integration should carry a stable `curriculumTopicKey` end-to-end through canonical events, mastery evidence, weak-area computation and recommendation output before claiming reliable cross-engine agreement.
 
 A low overlap ratio is not evidence that either engine is wrong. The streams may use different topic vocabularies, recommendation types, priorities, and time horizons. This evaluator does not measure learning outcomes, recommendation quality, fairness, or causal impact. It is not yet wired into a production route or telemetry pipeline; callers must explicitly supply both streams.
 
