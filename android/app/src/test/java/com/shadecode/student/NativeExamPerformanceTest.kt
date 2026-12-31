@@ -30,6 +30,18 @@ class NativeExamPerformanceTest {
     }
 
     @Test
+    fun roundsAveragesLikeTheWebDashboard() {
+        val scores = JSONArray()
+            .put(score(70, "2026-12-31T10:00:00Z"))
+            .put(score(71, "2026-12-30T10:00:00Z"))
+
+        val summary = parseNativeExamPerformanceSummary(scores)!!
+
+        assertEquals(71, summary.averagePercentage)
+        assertEquals(71, summary.recentAveragePercentage)
+    }
+
+    @Test
     fun supportsLegacyScoreOnlyEntriesAndSkipsMalformedRows() {
         val scores = JSONArray()
             .put(JSONObject().put("score", 75).put("date", "2026-12-31T08:00:00Z"))
