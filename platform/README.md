@@ -237,3 +237,12 @@ Added an injected HTTPS catalogue source with redirect rejection, timeouts, boun
 - Missing/tampered assets are removed from the next inventory; multiple installed versions fail closed as ambiguous.
 - Added tests for discovery, removal refresh, ambiguous versions and asset tampering.
 - This is an engine primitive only. The app still supplies no production catalogue trust or runtime profile source and does not call refresh after install. The UI install switch remains disabled. Build/tests/Windows acceptance pending.
+
+### Signed Sherpa runtime profiles (catalogue schema v2, 2026-12-31)
+
+- Signed release records now require an exact `runtimeProfile`: model/tokens/lexicon filenames, sample rate and speaker ID.
+- The loader validates the profile only after signature verification, rejects missing/unknown fields and unsafe filenames, and rejects unsupported sample rates or negative speaker IDs.
+- Advanced the signed catalogue schema to v2 so older payloads cannot be interpreted with guessed runtime defaults.
+- Added a release-to-engine mapping and an engine refresh overload that derives runtime profiles from the same authenticated release records used for asset verification.
+- Added tests for profile mapping and rejection of missing/unsafe metadata.
+- No production values, key, endpoint or voice asset are configured. App-level refresh/removal lifecycle remains outstanding; installation stays disabled. Build/tests/Windows acceptance pending.
