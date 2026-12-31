@@ -179,7 +179,10 @@ private fun VoicePackLicenceReview(
 private fun VoicePackInstallAction(
     release: DesktopNarrationVoicePackRelease,
     gate: VoicePackInstallationGate?,
+    catalogueSource: VoicePackCatalogueSource?,
+    installed: Boolean,
     enabled: Boolean,
+    onCatalogueChanged: suspend (DesktopNarrationVoicePackCatalogue) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var busy by remember(release.id, release.version) { mutableStateOf(false) }
@@ -192,10 +195,21 @@ private fun VoicePackInstallAction(
             result = null
             scope.launch {
                 try {
-                    val installedPath = withContext(Dispatchers.IO) {
-                        installer.install(release.id, release.version)
+                    if (installed) {
+                        val removed = withContext(Dispatchers.IO) {
+                            installer.remove(release.id, release.version)
+                        }
+                        require(removed) { "The selected installed version was not found." }
+                        result = "Voice-pack version removed."
+                    } else {
+                        val installedPath = withContext(Dispatchers.IO) {
+                            installer.install(release.id, release.version)
+                        }
+                        result = "Verified voice-pack files installed at $installedPath."
                     }
-                    result = "Verified voice-pack files installed at $installedPath. Playback remains unavailable until the narration engine receives approved release metadata and a runtime activation path; restarting alone may not be sufficient."
+                    val source = catalogueSource ?: error("Catalogue source is unavailable.")
+                    val refreshed = withContext(Dispatchers.IO) { source.refresh() }
+                    onCatalogueChanged(refreshed)
                 } catch (failure: Exception) {
                     result = "Installation blocked: ${failure.message ?: "eligibility or asset verification failed"}"
                 } finally {
@@ -206,7 +220,11 @@ private fun VoicePackInstallAction(
         enabled = enabled && gate != null && !busy,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(if (busy) "Verifying and installing…" else "Install this voice")
+        Text(when {
+            busy -> if (installed) "Removing voice…" else "Verifying and installing…"
+            installed -> "Remove installed voice"
+            else -> "Install this voice"
+        })
     }
     Text(
         result ?: when {
@@ -226,8 +244,12 @@ internal fun DesktopNarrationSettings(
     licenceReviewStore: VoicePackLicenceReviewStore = remember { VoicePackLicenceReviewStore() },
     installationGate: VoicePackInstallationGate? = null,
     installationEnabled: Boolean = false,
+    onCatalogueChanged: suspend (DesktopNarrationVoicePackCatalogue) -> Unit = {},
 ) {
-    val status = desktopNarrationSettingsStatus(engine.capabilities())
+    var inventoryRevision by remember(engine) { mutableStateOf(0) }
+    val status = remember(engine, inventoryRevision) {
+        desktopNarrationSettingsStatus(engine.capabilities())
+    }
     var catalogue by remember(catalogueSource) {
         mutableStateOf<DesktopNarrationVoicePackCatalogue?>(null)
     }
@@ -241,6 +263,8 @@ internal fun DesktopNarrationSettings(
             loading = true
             try {
                 catalogue = withContext(Dispatchers.IO) { catalogueSource.loadCached() }
+                catalogue?.let { onCatalogueChanged(it) }
+                inventoryRevision++
                 error = null
             } catch (_: Exception) {
                 catalogue = null
@@ -288,6 +312,8 @@ internal fun DesktopNarrationSettings(
                 scope.launch {
                     try {
                         catalogue = withContext(Dispatchers.IO) { source.refresh() }
+                        catalogue?.let { onCatalogueChanged(it) }
+                        inventoryRevision++
                     } catch (_: Exception) {
                         error = "Refresh failed. The last verified catalogue, if present, has been kept."
                     } finally {
@@ -310,6 +336,12 @@ internal fun DesktopNarrationSettings(
                 VoicePackInstallAction(
                     release = release,
                     gate = installationGate,
+                    catalogueSource = catalogueSource,
+                    installed = release.id in engine.capabilities().installedVoicePackIds,
+                    onCatalogueChanged = { updated ->
+                        onCatalogueChanged(updated)
+                        inventoryRevision++
+                    },
                     enabled = desktopNarrationInstallActionEnabled(
                         catalogueConfigured = configured,
                         releaseSwitchEnabled = installationEnabled,
