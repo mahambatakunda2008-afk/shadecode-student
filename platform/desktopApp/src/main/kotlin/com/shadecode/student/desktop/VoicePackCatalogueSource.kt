@@ -25,6 +25,8 @@ internal class VoicePackCatalogueSource(
         it.openConnection() as HttpURLConnection
     },
 ) {
+    val isConfigured: Boolean get() = endpoint != null
+
     init {
         endpoint?.let(::requireSafeEndpoint)
     }
