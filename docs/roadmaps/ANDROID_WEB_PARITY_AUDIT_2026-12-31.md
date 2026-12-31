@@ -65,6 +65,37 @@ The web school experience declares these destinations in `src/lib/navigation.ts`
 
 The actual available groups are filtered by learner experience, allowed routes and subject metadata. Do not show every destination to every learner. Also preserve role-gated School Administration, School Finance and My School Fees links.
 
+## Dashboard parity findings (source-level)
+
+Inspected the actual web dashboard chain:
+- `src/app/(app)/dashboard/page.tsx` mounts `DashboardWatchdog`.
+- `src/components/dashboard/DashboardWatchdog.tsx` mounts `ExperienceDashboard` and guards startup.
+- `src/components/dashboard/DashboardReimagined.tsx` is the data-backed learner dashboard implementation.
+- Android `MainActivity.kt` contains `DashboardScreen`, which composes `NativeCortexInsightsCard` and `NativeLearningAnalyticsCard`.
+
+| Dashboard capability | Web implementation | Android implementation observed | Parity |
+|---|---|---|---|
+| Learner greeting/context | Time/activity-aware greeting and learner name | Generic greeting plus display name | Partial |
+| Next best action | Cortex recommendation with reason, duration and Begin action; first-topic fallback for new learners | Cortex insight history, but no equivalent prioritized next-action card evidenced | Gap |
+| Daily goals/review | Builds goals from lessons, exams, review suggestions and activity; actions open the relevant workflow | No equivalent unified daily-goal/review surface evidenced | Gap |
+| Streak and goal tracker | Dedicated streak and goal tracker components | Not evidenced on dashboard | Gap |
+| Progress and performance | Overall completion and average exam score metrics from student-intelligence services | Local lesson completion/practice summary; no equivalent exam-score metric evidenced | Partial |
+| Subject progress | Subject tiles show completion percentage and completed/total lessons, opening the subject | Subject names only in dashboard list; analytics shows aggregate local lesson progress | Partial |
+| Recent learning | Three most recently attempted lessons with subject, progress and resume action | Recent practice attempts are shown in learning analytics; no recent-lesson resume list evidenced | Partial |
+| Upcoming exams | Next five dated exams from the account | Exam Hub and Exam Simulation entry cards; no upcoming-exam list evidenced | Gap |
+| Weak areas and insight | Weak-topic focus card with score and practice action, plus latest Cortex insight | Saved Cortex insight feed; no equivalent scored weak-area action evidenced | Partial |
+| Export | Exports a progress summary from dashboard | No dashboard export affordance evidenced | Gap |
+| Resilience | Cached core/intelligence data, stale-data banner, independent retries and non-blocking secondary requests | Local Room/store data and offline task fallback exist, but dashboard-level cache/freshness and independent recovery need review | Partial |
+
+**Important distinction:** Android already has useful native learning-history and Cortex evidence surfaces. The gap is not “Android has no dashboard”; it is that the two dashboards prioritize different learner jobs and expose different evidence and actions. Do not duplicate web backend calculations blindly. Define shared data semantics first, then implement native equivalents using existing local-first repositories and canonical sync contracts.
+
+### Dashboard implementation order
+1. Align the top of the dashboard around a learner-specific next action, with a real destination and honest fallback when Cortex has no recommendation.
+2. Add subject-level completion and recent-lesson resume actions using the same canonical subject/lesson identifiers as Learn.
+3. Add upcoming exams and a unified daily-goal surface once the native APIs/data contracts are confirmed.
+4. Align streak, goal, weak-area and export behavior without inventing metrics or treating local activity as server-confirmed mastery.
+5. Test cached, empty, error, offline and reconnect states on Android and web.
+
 ## Priority implementation sequence
 
 ### P0. One shared navigation contract
