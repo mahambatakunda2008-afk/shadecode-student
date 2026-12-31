@@ -36,7 +36,7 @@ npm run check:cortex-ai-core-parity
 - Node and Deno keep runtime-specific test adapters, but consume the same scenario definitions.
 - These tests do not call external providers or require secrets.
 - No provider-routing behaviour is changed by this milestone.
-- Authentication and request-limit contracts remain outside this provider-core conformance slice. The Gemini, OpenAI-compatible chat-completion, and Cloudflare transport adapters now accept and forward the provider-attempt AbortSignal into RequestInit. Their Node tests verify forwarding and input immutability. Remaining work: retry policies, normalized provider failure details, correlation/provenance, and end-to-end cancellation against real provider fetch implementations.
+- Authentication and request-limit contracts remain outside this provider-core conformance slice. The Gemini, OpenAI-compatible chat-completion, and Cloudflare transport adapters now accept and forward the provider-attempt AbortSignal into RequestInit. Their Node tests verify forwarding and input immutability. CI explicitly runs these transport tests alongside the provider-attempt and hard-timeout suites. Remaining work: retry policies, normalized provider failure details, correlation/provenance, and end-to-end cancellation against real provider fetch implementations.
 - No transcript persistence, training-data collection, or distributed participant compute/data collection is introduced.
 - No production deployment or traffic switch is part of this work.
 
