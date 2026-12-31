@@ -10,6 +10,13 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 
+
+/** Narrow seam so the install gate can be tested without network access. */
+internal interface VoicePackCatalogueProvider {
+    fun refresh(): DesktopNarrationVoicePackCatalogue
+    fun loadCached(): DesktopNarrationVoicePackCatalogue?
+}
+
 /**
  * Retrieves a signed voice catalogue and stores only fully authenticated envelopes.
  *
@@ -24,7 +31,7 @@ internal class VoicePackCatalogueSource(
     private val connectionFactory: (URL) -> HttpURLConnection = {
         it.openConnection() as HttpURLConnection
     },
-) {
+) : VoicePackCatalogueProvider {
     val isConfigured: Boolean get() = endpoint != null
 
     init {
@@ -32,7 +39,7 @@ internal class VoicePackCatalogueSource(
     }
 
     /** Fetches, authenticates, parses and then atomically caches the envelope. */
-    fun refresh(): DesktopNarrationVoicePackCatalogue {
+    override fun refresh(): DesktopNarrationVoicePackCatalogue {
         val configuredEndpoint = endpoint
             ?: throw IllegalStateException("Voice catalogue endpoint is not configured.")
         val connection = connectionFactory(configuredEndpoint.toURL())
@@ -67,7 +74,7 @@ internal class VoicePackCatalogueSource(
     }
 
     /** Returns null when no cache exists. Existing cache content is never trusted without re-verification. */
-    fun loadCached(): DesktopNarrationVoicePackCatalogue? {
+    override fun loadCached(): DesktopNarrationVoicePackCatalogue? {
         if (!Files.exists(cacheFile, LinkOption.NOFOLLOW_LINKS)) return null
         requireSafeCachePath()
         require(!Files.isSymbolicLink(cacheFile)) { "Voice catalogue cache must not be a symbolic link." }
