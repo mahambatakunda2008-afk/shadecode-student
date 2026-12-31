@@ -86,6 +86,42 @@ internal class VoicePackInstallationGateTest {
         assertFalse(gate.checkEligibility(changed.id, changed.version).allowed)
     }
 
+    @Test fun allowsRemovalOfWithdrawnReleaseUsingFreshSignedIdentity() = runBlocking {
+        val release = release()
+        val root = Files.createTempDirectory("shadecode-withdrawn-voice")
+        val assets = mapOf(
+            VoicePackAsset.MODEL to "model".toByteArray(),
+            VoicePackAsset.TOKENS to "tokens".toByteArray(),
+            VoicePackAsset.LEXICON to "lexicon".toByteArray(),
+        )
+        val manager = VoicePackInstallManager(root) { uri, target, _ ->
+            val bytes = when {
+                uri.path.endsWith("model.onnx") -> assets.getValue(VoicePackAsset.MODEL)
+                uri.path.endsWith("tokens.txt") -> assets.getValue(VoicePackAsset.TOKENS)
+                else -> assets.getValue(VoicePackAsset.LEXICON)
+            }
+            Files.write(target, bytes)
+        }
+        val installed = manager.install(
+            release,
+            mapOf(
+                VoicePackAsset.MODEL to URI(release.modelUrl),
+                VoicePackAsset.TOKENS to URI(release.tokensUrl),
+                VoicePackAsset.LEXICON to URI(release.lexiconUrl),
+            ),
+            licenceAccepted = true,
+        )
+        val withdrawn = release.copy(commercialUseAllowed = false)
+        val gate = VoicePackInstallationGate(
+            catalogueProvider = fixedProvider(DesktopNarrationVoicePackCatalogue(listOf(withdrawn))),
+            reviewStore = reviewedStore(release),
+            installManager = manager,
+        )
+
+        assertTrue(gate.remove(release.id, release.version))
+        assertFalse(Files.exists(installed))
+    }
+
     private fun gate(
         provider: VoicePackCatalogueProvider,
         review: VoicePackLicenceReviewStore,
