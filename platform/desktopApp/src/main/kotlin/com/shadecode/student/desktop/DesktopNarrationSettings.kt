@@ -63,7 +63,7 @@ internal fun desktopNarrationCatalogueStatus(
         )
         catalogue == null -> DesktopNarrationCatalogueStatus(
             DesktopNarrationCataloguePhase.READY,
-            "No verified catalogue is cached yet. Refresh when a trusted catalogue endpoint is configured.",
+            "No verified catalogue is cached yet. Use Refresh to retrieve the signed catalogue.",
             0,
             0,
         )
