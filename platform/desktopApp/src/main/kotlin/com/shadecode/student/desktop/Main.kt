@@ -55,6 +55,8 @@ private data class DesktopAppServices(
     val narrationEngine: DesktopNarrationEngine,
     val narrationCatalogueSource: VoicePackCatalogueSource,
     val narrationLicenceReviewStore: VoicePackLicenceReviewStore,
+    val narrationInstallationGate: VoicePackInstallationGate,
+    val narrationInstallationEnabled: Boolean,
 )
 
 fun main() = application {
@@ -119,6 +121,15 @@ fun main() = application {
         ),
         cacheFile = dataDirectory.resolve("voice-catalogue").resolve("catalogue.json"),
     )
+    val narrationLicenceReviewStore = VoicePackLicenceReviewStore(dataDirectory.resolve("voice-licence-reviews"))
+    val narrationInstallationGate = VoicePackInstallationGate(
+        catalogueProvider = narrationCatalogueSource,
+        reviewStore = narrationLicenceReviewStore,
+        installManager = VoicePackInstallManager(dataDirectory.resolve("voice-packs")),
+    )
+    // Keep the install action disabled until production trust AND engine
+    // activation/discovery are included in a separately reviewed release.
+    val narrationInstallationEnabled = false
     val services = DesktopAppServices(
         localLearningStore = localStore,
         studyPlanStore = studyPlanStore,
@@ -134,7 +145,9 @@ fun main() = application {
         examAttemptStore = examAttemptStore,
         narrationEngine = narrationEngine,
         narrationCatalogueSource = narrationCatalogueSource,
-        narrationLicenceReviewStore = VoicePackLicenceReviewStore(dataDirectory.resolve("voice-licence-reviews")),
+        narrationLicenceReviewStore = narrationLicenceReviewStore,
+        narrationInstallationGate = narrationInstallationGate,
+        narrationInstallationEnabled = narrationInstallationEnabled,
     )
     Window(onCloseRequest = ::exitApplication, title = "Shadecode Student") {
         MaterialTheme {
@@ -259,7 +272,13 @@ private fun DesktopFoundationScreen(services: DesktopAppServices) {
         }
 
         item {
-            DesktopNarrationSettings(services.narrationEngine, services.narrationCatalogueSource, services.narrationLicenceReviewStore)
+            DesktopNarrationSettings(
+                engine = services.narrationEngine,
+                catalogueSource = services.narrationCatalogueSource,
+                licenceReviewStore = services.narrationLicenceReviewStore,
+                installationGate = services.narrationInstallationGate,
+                installationEnabled = services.narrationInstallationEnabled,
+            )
             HorizontalDivider()
         }
 
