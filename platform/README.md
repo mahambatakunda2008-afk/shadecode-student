@@ -177,3 +177,8 @@ The voice-pack installer serializes operations for the same pack ID across manag
 ### Authenticated voice-pack asset descriptors (2026-12-31)
 
 Signed catalogue releases now include the HTTPS URL and exact byte length for each model, tokens and lexicon asset. The installer requires transport locations to match those authenticated URLs and verifies exact signed byte lengths plus SHA-256 before activation. This closes the unsigned-download-location gap. Regression tests cover URL override and size mismatch rejection. No production endpoint, signing key or voice pack is configured; current-head build/test validation remains pending.
+
+
+### Signed voice catalogue retrieval and cache (2026-12-31)
+
+Added an injected HTTPS catalogue source with redirect rejection, timeouts, bounded streaming reads and strict HTTP 200 handling. The exact signed envelope is cached atomically only after the existing Ed25519 loader verifies and parses it; cached content is re-verified on every read and symlinked cache paths are rejected. The endpoint and trusted key remain application-supplied, with no production values configured. Regression tests cover tampering, invalid signatures, redirects, unsafe endpoints, size limits, absent configuration and symlink cache paths. Current-head build/test validation remains pending.
