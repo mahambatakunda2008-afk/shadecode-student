@@ -313,6 +313,9 @@ jobs:
       - name: Test Cortex hard-timeout conformance in Deno
         run: deno test supabase/functions/cortex-chat/hard_timeout_conformance_test.ts
 
+      - name: Test Cortex provider-attempt conformance in Deno
+        run: deno test supabase/functions/cortex-chat/provider_attempt_conformance_test.ts
+
       - name: Test exam outbox failure acknowledgement and batch orchestration
         run: deno test supabase/functions/process-exam-outbox/failure-acknowledgement_test.ts supabase/functions/process-exam-outbox/process-batch_test.ts
 
