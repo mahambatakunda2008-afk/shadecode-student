@@ -43,7 +43,7 @@ export async function executeProviderAttempt<T>(
       input.graceMs ?? 250,
       input.signal,
     );
-    if (attempt.cancelled) {
+    if ("cancelled" in attempt) {
       input.onCancelled?.();
       return null;
     }
