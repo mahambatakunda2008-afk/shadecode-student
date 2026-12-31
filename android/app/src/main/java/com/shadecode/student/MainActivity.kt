@@ -1419,8 +1419,7 @@ internal fun LearnNativeScreen(
         val requestedTopic = topicRequest?.second?.trim().orEmpty()
         if (topicRequest != null && topicRequest.first.equals(subjects.firstOrNull { it.id == subjectId }?.name, true) && requestedTopic.isNotBlank()) {
             val match = lessons.firstOrNull { lesson ->
-                lesson.topic.equals(requestedTopic, true) || lesson.title.equals(requestedTopic, true) ||
-                    lesson.topic.contains(requestedTopic, true) || lesson.title.contains(requestedTopic, true)
+                nativeLessonMatchesRequestedTopic(lesson.topic, lesson.title, requestedTopic)
             }
             if (match != null) {
                 activeLesson = match
