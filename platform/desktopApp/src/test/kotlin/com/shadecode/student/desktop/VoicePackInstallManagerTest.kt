@@ -80,6 +80,33 @@ internal class VoicePackInstallManagerTest {
 
 
     @Test
+    fun rejectsUnsignedAssetLocationOverrideBeforeFetching() = runBlocking {
+        var fetchCount = 0
+        val manager = VoicePackInstallManager(Files.createTempDirectory("shadecode-voice-test")) { _, _, _ -> fetchCount++ }
+        val altered = locations().toMutableMap().apply {
+            this[VoicePackAsset.MODEL] = URI("https://attacker.example.org/model.onnx")
+        }
+        assertFailsWith<IllegalArgumentException> { manager.install(release(), altered, licenceAccepted = true) }
+        assertEquals(0, fetchCount)
+    }
+
+    @Test
+    fun rejectsDeclaredAssetSizeMismatchBeforeActivation() = runBlocking {
+        val root = Files.createTempDirectory("shadecode-voice-size-test")
+        val assets = mapOf(
+            VoicePackAsset.MODEL to "model".toByteArray(),
+            VoicePackAsset.TOKENS to "tokens".toByteArray(),
+            VoicePackAsset.LEXICON to "lexicon".toByteArray(),
+        )
+        val release = release(assets).copy(modelSizeBytes = 999)
+        val manager = VoicePackInstallManager(root) { uri, target, _ ->
+            Files.write(target, assets.getValue(VoicePackAsset.entries.first { uri.path.endsWith(it.fileName) }))
+        }
+        assertFailsWith<IllegalArgumentException> { manager.install(release, locations(), licenceAccepted = true) }
+        assertFalse(Files.exists(root.resolve("test-en/1.0.0")))
+    }
+
+    @Test
     fun rejectsSymbolicLinkInstallationRootBeforeFetchingAssets() = runBlocking {
         val parent = Files.createTempDirectory("shadecode-voice-link-test")
         val realRoot = parent.resolve("real-root")
