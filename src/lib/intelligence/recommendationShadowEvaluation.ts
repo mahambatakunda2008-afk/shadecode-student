@@ -25,8 +25,8 @@ function normalize(value: string): string {
   return value
     .normalize("NFKC")
     .toLocaleLowerCase("en")
-    .replace(/[^\\p{L}\\p{N}]+/gu, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
