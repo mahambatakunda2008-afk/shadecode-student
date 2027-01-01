@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -52,8 +53,10 @@ class LearnNativeTopicReviewJourneyTest {
             blocksJson = """[{"type":"concept","title":"Vector basics","content":"A vector has magnitude and direction."}]""",
             progress = 0.25f,
         )
-        database.subjects().replaceAll(listOf(subject))
-        database.lessons().replaceAll(listOf(lesson))
+        runBlocking {
+            database.subjects().replaceAll(listOf(subject))
+            database.lessons().replaceAll(listOf(lesson))
+        }
 
         compose.setContent {
             MaterialTheme {
@@ -84,7 +87,7 @@ class LearnNativeTopicReviewJourneyTest {
             name = "Mathematics",
             normalizedName = "mathematics",
         )
-        database.subjects().replaceAll(listOf(subject))
+        runBlocking { database.subjects().replaceAll(listOf(subject)) }
 
         compose.setContent {
             MaterialTheme {
