@@ -751,11 +751,13 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     var streakSummary by remember(session.userId) { mutableStateOf<NativeStreakSummary?>(null) }
     var streakLoading by remember(session.userId) { mutableStateOf(true) }
     var streakUnavailable by remember(session.userId) { mutableStateOf(false) }
+    var streakOffline by remember(session.userId) { mutableStateOf(false) }
     var retentionRiskTopics by remember(session.userId) { mutableStateOf<List<NativeRetentionRiskTopic>>(emptyList()) }
     var retentionRiskLoading by remember(session.userId) { mutableStateOf(true) }
     var retentionRiskUnavailable by remember(session.userId) { mutableStateOf(false) }
     var weeklyGoal by remember(session.userId) { mutableStateOf<NativeWeeklyGoalSummary?>(null) }
     var weeklyGoalLoading by remember(session.userId) { mutableStateOf(true) }
+    var weeklyGoalOffline by remember(session.userId) { mutableStateOf(false) }
     var weeklyGoalSaving by remember(session.userId) { mutableStateOf(false) }
     var weeklyGoalEditing by remember(session.userId) { mutableStateOf(false) }
     var weeklyGoalHours by remember(session.userId) { mutableStateOf(5f) }
@@ -820,12 +822,21 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     LaunchedEffect(session.accessToken) {
         weeklyGoalLoading = true
         weeklyGoalError = null
+        val cached = withContext(Dispatchers.IO) { store.readWeeklyGoalSummary(session.userId) }
+        if (cached != null) {
+            weeklyGoal = cached
+            weeklyGoalOffline = true
+            cached.weeklyGoalMinutes?.let { weeklyGoalHours = (it / 60f).coerceIn(1f, 30f) }
+        }
         try {
             val summary = withContext(Dispatchers.IO) { api.loadWeeklyGoal(session) }
             weeklyGoal = summary
+            withContext(Dispatchers.IO) { store.saveWeeklyGoalSummary(session.userId, summary) }
+            weeklyGoalOffline = false
             summary.weeklyGoalMinutes?.let { weeklyGoalHours = (it / 60f).coerceIn(1f, 30f) }
         } catch (e: Exception) {
             weeklyGoalError = e.message ?: "Weekly goal could not load."
+            weeklyGoalOffline = cached != null
         } finally {
             weeklyGoalLoading = false
         }
@@ -846,10 +857,19 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     LaunchedEffect(session.accessToken) {
         streakLoading = true
         streakUnavailable = false
+        val cached = withContext(Dispatchers.IO) { store.readStreakSummary(session.userId) }
+        if (cached != null) {
+            streakSummary = cached
+            streakOffline = true
+        }
         try {
-            streakSummary = withContext(Dispatchers.IO) { api.loadStreakSummary(session) }
+            val latest = withContext(Dispatchers.IO) { api.loadStreakSummary(session) }
+            streakSummary = latest
+            withContext(Dispatchers.IO) { store.saveStreakSummary(session.userId, latest) }
+            streakOffline = false
         } catch (_: Exception) {
-            streakUnavailable = true
+            streakUnavailable = cached == null
+            streakOffline = cached != null
         } finally {
             streakLoading = false
         }
@@ -937,6 +957,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                                 Text("🔥", style = MaterialTheme.typography.headlineMedium)
                                 Column(Modifier.weight(1f)) {
                                     Text("${streak.currentStreak} day${if (streak.currentStreak == 1) "" else "s"}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                    if (streakOffline) Text("Saved on this device · may be out of date", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                     Text(
                                         if (streak.longestStreak > streak.currentStreak) "Personal best: ${streak.longestStreak} days" else if (streak.currentStreak > 0) "Your personal best run" else "Study today to start a new streak",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -960,7 +981,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Weekly study goal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("Focused study time this week", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            Text(if (weeklyGoalOffline) "Focused study time this week · saved snapshot" else "Focused study time this week", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                         if (weeklyGoal?.weeklyGoalMinutes != null && !weeklyGoalEditing) {
                             TextButton(onClick = { weeklyGoalEditing = true }) { Text("Edit") }
@@ -986,6 +1007,8 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
                                             try {
                                                 val saved = withContext(Dispatchers.IO) { api.saveWeeklyGoal(session, weeklyGoalHours.toInt() * 60) }
                                                 weeklyGoal = saved
+                                                withContext(Dispatchers.IO) { store.saveWeeklyGoalSummary(session.userId, saved) }
+                                                weeklyGoalOffline = false
                                                 weeklyGoalEditing = false
                                             } catch (e: Exception) {
                                                 weeklyGoalError = e.message ?: "Weekly goal could not be saved."
