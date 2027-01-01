@@ -23,8 +23,6 @@ class NativeTopicMatchingTest {
         assertFalse(nativeLessonMatchesRequestedTopic("Mechanics", "Forces", "  "))
         assertFalse(nativeLessonMatchesRequestedTopic("Mechanics", "Forces", "Organic chemistry"))
     }
-}
-
 
     @Test
     fun dashboardReviewOpensMatchingSavedLesson() {
@@ -66,3 +64,4 @@ class NativeTopicMatchingTest {
 
         assertNull(result)
     }
+}
