@@ -15,6 +15,16 @@ import { installOfflineLessonFixture } from "./lesson-fixture";
  * entry can be a degraded or half-generated lesson. Walk the history (newest first) and use the first lesson that
  * actually renders what the test needs, and report which ones were skipped so a real regression is still visible.
  */
+async function dismissOptionalSurvey(page: Page) {
+  for (const name of ["Close survey", "Maybe later", "Dismiss survey"]) {
+    const control = page.getByRole("button", { name, exact: true });
+    if (await control.isVisible().catch(() => false)) {
+      await control.click({ timeout: 5_000 });
+      await expect(control).toBeHidden({ timeout: 5_000 });
+    }
+  }
+}
+
 async function findUsableLesson(page: Page, suffix: string, probe: (p: Page) => Locator) {
   await page.goto("/learn/history", { waitUntil: "domcontentloaded" });
   await page.locator('a[href^="/learn/"]:not([href^="/learn/history"]):not([href^="/learn/paper"]):not([href^="/learn/subjects"]):not([href^="/learn/tutorials"])').first().waitFor({ timeout: 12_000 }).catch(() => undefined);
@@ -226,6 +236,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
     const firstConfirm = page.getByRole("button", { name: "Confirm Answer" });
     await expect(firstConfirm).toBeEnabled({ timeout: 10_000 });
+    await dismissOptionalSurvey(page);
     await firstConfirm.click();
     // Wait for confirm() to finish its IndexedDB commit before reloading.
     const firstProgression = page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ }).first();
@@ -260,6 +271,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
       await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
       const confirm = page.getByRole("button", { name: "Confirm Answer" });
       await expect(confirm).toBeEnabled({ timeout: 10_000 });
+      await dismissOptionalSurvey(page);
       // Confirmation swaps the control for the progression button in the same render.
       // Dispatch once so Playwright does not retry against a detached control.
       await confirm.evaluate((element) => (element as HTMLButtonElement).click());
@@ -344,6 +356,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   );
   if (!found.href) throw new Error(found.candidates ? `REQUIRED QUIZ RETAKE FIXTURE MISSING: checked ${found.candidates} saved lesson(s): ${found.skipped.join(", ")}` : "REQUIRED QUIZ RETAKE FIXTURE MISSING: the E2E learner has no saved lesson.");
   await page.goto(`${found.href}/quiz`, { waitUntil: "domcontentloaded" });
+  await dismissOptionalSurvey(page);
 
   const answerGroup = page.getByRole("radiogroup", { name: "Answer options" });
   const completed = page.getByText("Quiz Complete");
@@ -367,6 +380,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
           // Wait until the newly rendered question is interactive. A DOM-level
           // click bypasses Playwright's actionability checks and can silently
           // do nothing while the option is temporarily disabled during a save.
+          await dismissOptionalSurvey(page);
           await expect(firstOption).toBeEnabled({ timeout: 15_000 });
           await firstOption.click({ timeout: 15_000 });
         }
@@ -375,6 +389,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
         // the selected answer is durably checkpointed.
         await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
         await expect(confirm).toBeEnabled({ timeout: 10_000 });
+        await dismissOptionalSurvey(page);
         await confirm.click();
 // confirm() resolves only after the IndexedDB checkpoint commit; reload below verifies recovery.
       }
@@ -425,6 +440,9 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
     response.request().method() === "POST",
     { timeout: 30_000 },
   );
+  // The global check-in survey is unrelated to this quiz workflow. Dismiss it
+  // when present so its fixed-position panel cannot intercept quiz controls.
+  await page.getByRole("button", { name: "Dismiss survey" }).click({ timeout: 1_500 }).catch(() => undefined);
   await page.getByRole("button", { name: "Retake" }).click();
   const retakeResponse = await retakeResponsePromise;
   expect(retakeResponse.ok(), "the server must issue a fresh retake attempt").toBe(true);
@@ -435,6 +453,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
   await expect(answerGroup).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Quiz Complete")).toHaveCount(0);
   const retakeFirstOption = page.getByRole("radio").first();
+  await page.getByRole("button", { name: "Dismiss survey" }).click({ timeout: 1_500 }).catch(() => undefined);
   await retakeFirstOption.click();
   await expect(retakeFirstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
   const retakeConfirm = page.getByRole("button", { name: "Confirm Answer" });
