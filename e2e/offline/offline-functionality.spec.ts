@@ -375,6 +375,12 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
         // the selected answer is durably checkpointed.
         await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
         await expect(confirm).toBeEnabled({ timeout: 10_000 });
+        // A first-run feedback prompt can cover the quiz controls on mobile.
+        // Dismiss it through its visible user-facing action before confirming.
+        const feedbackLater = page.getByRole("button", { name: /^Maybe later$/i });
+        if (await feedbackLater.isVisible().catch(() => false)) {
+          await feedbackLater.click({ timeout: 5_000 });
+        }
         await confirm.click();
 // confirm() resolves only after the IndexedDB checkpoint commit; reload below verifies recovery.
       }
