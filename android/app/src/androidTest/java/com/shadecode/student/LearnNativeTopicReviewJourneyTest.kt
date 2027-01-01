@@ -36,7 +36,8 @@ class LearnNativeTopicReviewJourneyTest {
     }
 
     @Test
-    fun dashboardTopicRequestOpensMatchingCachedLessonInNativeReader() = runBlocking {
+    fun dashboardTopicRequestOpensMatchingCachedLessonInNativeReader(): Unit {
+        runBlocking {
         val subject = NativeSubjectEntity(
             id = "maths",
             name = "Mathematics",
@@ -75,10 +76,12 @@ class LearnNativeTopicReviewJourneyTest {
         }
         compose.onNodeWithText("Saved vectors lesson").assertIsDisplayed()
         compose.onNodeWithText("A vector has magnitude and direction.").assertIsDisplayed()
+        }
     }
 
     @Test
-    fun unmatchedDashboardTopicAppearsInNativeLessonGenerationField() = runBlocking {
+    fun unmatchedDashboardTopicAppearsInNativeLessonGenerationField(): Unit {
+        runBlocking {
         val subject = NativeSubjectEntity(
             id = "maths",
             name = "Mathematics",
@@ -106,5 +109,6 @@ class LearnNativeTopicReviewJourneyTest {
         }
         compose.onNodeWithText("Differentiation from first principles").assertIsDisplayed()
         compose.onNodeWithText("What do you want to learn?").assertIsDisplayed()
+        }
     }
 }
