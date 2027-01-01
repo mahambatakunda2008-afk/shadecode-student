@@ -234,6 +234,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
     const firstConfirm = page.getByRole("button", { name: "Confirm Answer" });
     await expect(firstConfirm).toBeEnabled({ timeout: 10_000 });
+    await dismissFeedbackPrompt(page);
     await firstConfirm.click();
     // Wait for confirm() to finish its IndexedDB commit before reloading.
     const firstProgression = page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ }).first();
@@ -249,6 +250,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     while (await page.getByRole("button", { name: "Next Question" }).isVisible().catch(() => false)) {
       const progress = page.getByRole("progressbar", { name: "Quiz progress" });
       const previousProgress = await progress.getAttribute("aria-valuenow");
+      await dismissFeedbackPrompt(page);
       await page.getByRole("button", { name: "Next Question" }).click();
       // The radiogroup remains mounted during transitions. Wait for the
       // progress value to change before interacting with the next question.
