@@ -1,16 +1,15 @@
 package com.shadecode.student
 
+import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import android.content.Context
-import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -24,7 +23,7 @@ class LearnNativeTopicReviewJourneyTest {
     private lateinit var context: Context
 
     @Before
-    fun setUp() = runBlocking {
+    fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         database = Room.inMemoryDatabaseBuilder(context, NativeDatabase::class.java)
             .allowMainThreadQueries()
@@ -32,13 +31,12 @@ class LearnNativeTopicReviewJourneyTest {
     }
 
     @After
-    fun tearDown() = runBlocking {
+    fun tearDown() {
         database.close()
     }
 
     @Test
     fun dashboardTopicRequestOpensMatchingCachedLessonInNativeReader(): Unit {
-        runBlocking {
         val subject = NativeSubjectEntity(
             id = "maths",
             name = "Mathematics",
@@ -77,12 +75,10 @@ class LearnNativeTopicReviewJourneyTest {
         }
         compose.onNodeWithText("Saved vectors lesson").assertIsDisplayed()
         compose.onNodeWithText("A vector has magnitude and direction.").performScrollTo().assertIsDisplayed()
-        }
     }
 
     @Test
     fun unmatchedDashboardTopicAppearsInNativeLessonGenerationField(): Unit {
-        runBlocking {
         val subject = NativeSubjectEntity(
             id = "maths",
             name = "Mathematics",
@@ -110,6 +106,5 @@ class LearnNativeTopicReviewJourneyTest {
         }
         compose.onNodeWithText("Differentiation from first principles").assertIsDisplayed()
         compose.onNodeWithText("What do you want to learn?").assertIsDisplayed()
-        }
     }
 }
