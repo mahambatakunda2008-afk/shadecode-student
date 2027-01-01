@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
+import { isUuid } from "@/lib/validation/uuid";
 
 export const dynamic = "force-dynamic";
 
@@ -34,15 +35,16 @@ export async function GET(req: Request, context: { params: Promise<{ attemptId: 
     if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { attemptId } = await context.params;
-    if (!/^[0-9a-f-]{36}$/i.test(attemptId)) {
+    if (!isUuid(attemptId)) {
       return NextResponse.json({ error: "Invalid quiz attempt ID." }, { status: 400 });
     }
 
-    const { data: attempt, error } = await admin.from("lesson_quiz_attempts")
+    const { data: attemptRows, error } = await admin.from("lesson_quiz_attempts")
       .select("id,lesson_id,questions,status,answers,result,created_at,completed_at")
       .eq("id", attemptId)
       .eq("user_id", user.id)
-      .maybeSingle();
+      .limit(1);
+    const attempt = attemptRows?.[0] ?? null;
 
     if (error) {
       console.error("Quiz attempt recovery failed:", error);

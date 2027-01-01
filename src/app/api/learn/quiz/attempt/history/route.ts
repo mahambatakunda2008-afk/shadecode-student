@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { applyRateLimit, aiEndpointLimiter } from "@/lib/rate-limit/limiter";
+import { isUuid } from "@/lib/validation/uuid";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ export async function GET(req: Request) {
     if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const lessonId = new URL(req.url).searchParams.get("lessonId");
-    if (!lessonId || lessonId.length > 128) {
+    if (!isUuid(lessonId)) {
       return NextResponse.json({ error: "A valid lessonId is required." }, { status: 400 });
     }
 

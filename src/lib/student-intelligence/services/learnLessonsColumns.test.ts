@@ -36,9 +36,13 @@ describe("learn_lessons column contract", () => {
     const source = readFileSync("src/app/api/learn/route.ts", "utf8");
     const getHandler = source.slice(source.indexOf("export async function GET"), source.indexOf("export async function POST"));
     const guard = getHandler.indexOf('if (!/^[0-9a-f]{8}-[0-9a-f]{4}');
-    const query = getHandler.indexOf('.eq("id", lessonId).maybeSingle()');
+    // The route uses bounded array mode (limit(1)) rather than maybeSingle()
+    // so a missing lesson remains a normal 404 without PostgREST object-mode 406s.
+    const query = getHandler.indexOf('.eq("id", lessonId)');
+    const lookupLimit = getHandler.indexOf(".limit(1)", query);
     expect(guard).toBeGreaterThanOrEqual(0);
     expect(query).toBeGreaterThan(guard);
+    expect(lookupLimit).toBeGreaterThan(query);
     expect(getHandler).toContain('error: "Lesson not found."');
   });
 
