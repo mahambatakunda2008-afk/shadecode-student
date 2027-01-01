@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, fix/exam-hub-subject-access, fix/library-subject-access-followup]
   pull_request:
-    branches: [main, fix/exam-hub-subject-access]
+    branches: [main, fix/exam-hub-subject-access, feat/sif-002-portable-ai-core]
 
 jobs:
   profile_privacy_contract:
@@ -322,8 +322,14 @@ jobs:
       - name: Verify Cortex Edge Function deployment bundle parity
         run: npm run check:cortex-chat-bundle
 
+      - name: Verify Node and Deno Cortex AI-core parity
+        run: npm run check:cortex-ai-core-parity
+
       - name: Install dependencies
         run: npm ci
+
+      - name: Test Cortex hard-timeout backwards compatibility, provider-attempt, and transport cancellation in Node
+        run: npm test -- src/lib/ai-core/provider-attempt.conformance.test.ts src/lib/ai-core/attempt.test.ts src/lib/ai-core/attempt.conformance.test.ts src/lib/ai-core/gemini-transport.test.ts src/lib/ai-core/chat-completion-transport.test.ts src/lib/ai-core/cloudflare-ai.test.ts
 
       - name: Generate brand raster assets
         run: npm run generate:brand

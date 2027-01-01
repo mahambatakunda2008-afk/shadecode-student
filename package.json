@@ -12,6 +12,8 @@
     "lint": "eslint",
     "verify": "tsc --noEmit && npm run lint && npm test",
     "check:cortex-chat-bundle": "node scripts/check-cortex-chat-bundle.mjs",
+    "sync:cortex-ai-core": "node scripts/sync-cortex-ai-core.mjs --write",
+    "check:cortex-ai-core-parity": "node scripts/sync-cortex-ai-core.mjs --check",
     "postbuild": "next-sitemap",
     "audit:contrast": "node scripts/audit-contrast.mjs",
     "generate:brand": "node scripts/generate-brand-assets.mjs",
