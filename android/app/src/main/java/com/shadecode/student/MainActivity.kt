@@ -771,8 +771,9 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     val taskScope = rememberCoroutineScope()
     val context = LocalContext.current.applicationContext
     val store = remember(context) { NativeStore(context) }
+    var dashboardRefreshCycle by remember(session.userId) { mutableStateOf(0) }
 
-    LaunchedEffect(subjects, session.userId) {
+    LaunchedEffect(subjects, session.userId, dashboardRefreshCycle) {
         if (selectedTaskSubjectId == null || subjects.none { it.id == selectedTaskSubjectId }) selectedTaskSubjectId = subjects.firstOrNull()?.id
         subjectProgress = withContext(Dispatchers.IO) {
             val records = database.progress().allForAccount(session.userId)
@@ -796,7 +797,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         }
     }
 
-    LaunchedEffect(session.accessToken) {
+    LaunchedEffect(session.accessToken, dashboardRefreshCycle) {
         tasksLoading = true
         val cached = withContext(Dispatchers.IO) { store.readTasks(session.userId) }
         if (cached.isNotEmpty()) {
@@ -819,7 +820,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         }
     }
 
-    LaunchedEffect(session.accessToken) {
+    LaunchedEffect(session.accessToken, dashboardRefreshCycle) {
         weeklyGoalLoading = true
         weeklyGoalError = null
         val cached = withContext(Dispatchers.IO) { store.readWeeklyGoalSummary(session.userId) }
@@ -843,7 +844,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         }
     }
 
-    LaunchedEffect(session.accessToken) {
+    LaunchedEffect(session.accessToken, dashboardRefreshCycle) {
         retentionRiskLoading = true
         retentionRiskUnavailable = false
         try {
@@ -855,7 +856,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         }
     }
 
-    LaunchedEffect(session.accessToken) {
+    LaunchedEffect(session.accessToken, dashboardRefreshCycle) {
         streakLoading = true
         streakUnavailable = false
         val cached = withContext(Dispatchers.IO) { store.readStreakSummary(session.userId) }
@@ -877,7 +878,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         }
     }
 
-    LaunchedEffect(session.accessToken) {
+    LaunchedEffect(session.accessToken, dashboardRefreshCycle) {
         examPerformanceLoading = true
         examPerformanceUnavailable = false
         try {
@@ -889,7 +890,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         }
     }
 
-    LaunchedEffect(session.accessToken) {
+    LaunchedEffect(session.accessToken, dashboardRefreshCycle) {
         upcomingExamsLoading = true
         val cached = withContext(Dispatchers.IO) { store.readUpcomingExams(session.userId) }
         if (cached.isNotEmpty()) {
@@ -919,6 +920,9 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         item {
             Spacer(Modifier.height(18.dp)); Text("Good to see you.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(profile?.displayName ?: "Student", color = ShadePrimary, style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { dashboardRefreshCycle += 1 }) { Text("Refresh dashboard") }
+            }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
