@@ -34,6 +34,13 @@ async function findUsableLesson(page: Page, suffix: string, probe: (p: Page) => 
   return { href: null as string | null, skipped, candidates: hrefs.length };
 }
 
+async function dismissFeedbackPrompt(page: Page) {
+  const later = page.getByRole("button", { name: /^Maybe later$/i });
+  if (await later.isVisible().catch(() => false)) {
+    await later.click({ timeout: 5_000 });
+  }
+}
+
 const { defaultBrowserType: _ignored, ...pixel } = devices["Pixel 7"];
 void _ignored;
 test.use({ ...pixel, viewport: { width: 390, height: 800 }, serviceWorkers: "allow" });
@@ -221,6 +228,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     row.quizLoadedOnline = "ok";
 
     await context.setOffline(true);
+    await dismissFeedbackPrompt(page);
     const firstOption = page.getByRole("radio").first();
     await firstOption.click();
     await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
@@ -381,6 +389,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
         // the selected answer is durably checkpointed.
         await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
         await expect(confirm).toBeEnabled({ timeout: 10_000 });
+        await dismissFeedbackPrompt(page);
         await confirm.click();
 // confirm() resolves only after the IndexedDB checkpoint commit; reload below verifies recovery.
       }
@@ -446,11 +455,13 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
 
   await expect(answerGroup).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Quiz Complete")).toHaveCount(0);
+  await dismissFeedbackPrompt(page);
   const retakeFirstOption = page.getByRole("radio").first();
   await retakeFirstOption.click();
   await expect(retakeFirstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
   const retakeConfirm = page.getByRole("button", { name: "Confirm Answer" });
   await expect(retakeConfirm).toBeEnabled({ timeout: 10_000 });
+  await dismissFeedbackPrompt(page);
   await retakeConfirm.click();
   const retakeProgression = page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ }).first();
   await expect(retakeProgression).toBeVisible({ timeout: 15_000 });
@@ -475,6 +486,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       if ((await option.getAttribute("aria-checked")) !== "true") await option.click();
       await expect(option).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
       await expect(confirm).toBeEnabled({ timeout: 15_000 });
+      await dismissFeedbackPrompt(page);
       await confirm.click();
     }
     await expect(retakeFinalProgression).toBeVisible({ timeout: 15_000 });
