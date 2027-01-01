@@ -470,6 +470,71 @@ class NativeStore(private val context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    /** Cache streak snapshots per learner; these are read-only mirrors of the server-owned streak. */
+    suspend fun saveStreakSummary(accountId: String, summary: NativeStreakSummary) {
+        if (accountId.isBlank()) return
+        val encoded = JSONObject()
+            .put("currentStreak", summary.currentStreak)
+            .put("longestStreak", summary.longestStreak)
+            .put("freezeAvailable", summary.freezeAvailable)
+            .put("savedAtMillis", System.currentTimeMillis())
+            .toString()
+        context.nativeStore.edit { it[stringPreferencesKey("cached_streak_$accountId")] = encoded }
+    }
+
+    suspend fun readStreakSummary(accountId: String): NativeStreakSummary? {
+        if (accountId.isBlank()) return null
+        val encoded = context.nativeStore.data.first()[stringPreferencesKey("cached_streak_$accountId")] ?: return null
+        return runCatching {
+            val row = JSONObject(encoded)
+            NativeStreakSummary(
+                row.optInt("currentStreak", 0).coerceAtLeast(0),
+                row.optInt("longestStreak", 0).coerceAtLeast(row.optInt("currentStreak", 0)),
+                row.optBoolean("freezeAvailable", false),
+            )
+        }.getOrNull()
+    }
+
+    /** Weekly totals are valid only for the UTC week in which they were fetched. */
+    suspend fun saveWeeklyGoalSummary(accountId: String, summary: NativeWeeklyGoalSummary) {
+        if (accountId.isBlank()) return
+        val weekStart = java.time.LocalDate.now(java.time.ZoneOffset.UTC).let { today ->
+            today.minusDays((today.dayOfWeek.value - 1).toLong()).toString()
+        }
+        val encoded = JSONObject()
+            .put("weekStart", weekStart)
+            .put("weeklyGoalMinutes", summary.weeklyGoalMinutes ?: JSONObject.NULL)
+            .put("minutesThisWeek", summary.minutesThisWeek.coerceAtLeast(0))
+            .put("percentComplete", summary.percentComplete ?: JSONObject.NULL)
+            .put("goalMet", summary.goalMet)
+            .put("goalSourceSet", summary.goalSourceSet)
+            .put("goalSourceHistory", summary.goalSourceHistory)
+            .put("savedAtMillis", System.currentTimeMillis())
+            .toString()
+        context.nativeStore.edit { it[stringPreferencesKey("cached_weekly_goal_$accountId")] = encoded }
+    }
+
+    suspend fun readWeeklyGoalSummary(accountId: String): NativeWeeklyGoalSummary? {
+        if (accountId.isBlank()) return null
+        val encoded = context.nativeStore.data.first()[stringPreferencesKey("cached_weekly_goal_$accountId")] ?: return null
+        return runCatching {
+            val row = JSONObject(encoded)
+            val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+            val currentWeek = today.minusDays((today.dayOfWeek.value - 1).toLong()).toString()
+            if (row.optString("weekStart") != currentWeek) return null
+            val goal = if (row.isNull("weeklyGoalMinutes")) null else row.optInt("weeklyGoalMinutes").takeIf { it > 0 }
+            val percent = if (row.isNull("percentComplete")) null else row.optInt("percentComplete").coerceIn(0, 100)
+            NativeWeeklyGoalSummary(
+                goal,
+                row.optInt("minutesThisWeek", 0).coerceAtLeast(0),
+                percent,
+                row.optBoolean("goalMet", false),
+                row.optBoolean("goalSourceSet", false),
+                row.optBoolean("goalSourceHistory", false),
+            )
+        }.getOrNull()
+    }
+
     /**
      * Sign out by removing credentials only. Cached academic data and queued
      * offline operations are deliberately retained under their account IDs.
