@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -75,7 +76,7 @@ class LearnNativeTopicReviewJourneyTest {
             runCatching { compose.onNodeWithText("Saved vectors lesson").assertExists() }.isSuccess
         }
         compose.onNodeWithText("Saved vectors lesson").assertIsDisplayed()
-        compose.onNodeWithText("A vector has magnitude and direction.").assertIsDisplayed()
+        compose.onNodeWithText("A vector has magnitude and direction.").performScrollTo().assertIsDisplayed()
         }
     }
 
