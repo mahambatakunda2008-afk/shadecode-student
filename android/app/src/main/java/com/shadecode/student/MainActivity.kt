@@ -826,6 +826,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         if (cached != null) {
             weeklyGoal = cached
             weeklyGoalOffline = true
+            weeklyGoalLoading = false
             cached.weeklyGoalMinutes?.let { weeklyGoalHours = (it / 60f).coerceIn(1f, 30f) }
         }
         try {
