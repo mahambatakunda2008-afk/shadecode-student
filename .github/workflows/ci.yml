@@ -99,7 +99,7 @@ jobs:
 
   generated_lesson_sync_contract:
     name: Generated lesson sync database contract
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.head_ref == 'fix/sync-lesson-topic-preserve-progress-mainline')
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && contains(fromJSON('["fix/sync-lesson-topic-preserve-progress-mainline","test/current-lesson-sync-contract-2026-12-25"]'), github.head_ref))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
