@@ -34,6 +34,13 @@ async function findUsableLesson(page: Page, suffix: string, probe: (p: Page) => 
   return { href: null as string | null, skipped, candidates: hrefs.length };
 }
 
+async function dismissFeedbackPrompt(page: Page) {
+  const later = page.getByRole("button", { name: /^Maybe later$/i });
+  if (await later.isVisible().catch(() => false)) {
+    await later.click({ timeout: 5_000 });
+  }
+}
+
 const { defaultBrowserType: _ignored, ...pixel } = devices["Pixel 7"];
 void _ignored;
 test.use({ ...pixel, viewport: { width: 390, height: 800 }, serviceWorkers: "allow" });
@@ -221,11 +228,13 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     row.quizLoadedOnline = "ok";
 
     await context.setOffline(true);
+    await dismissFeedbackPrompt(page);
     const firstOption = page.getByRole("radio").first();
     await firstOption.click();
     await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
     const firstConfirm = page.getByRole("button", { name: "Confirm Answer" });
     await expect(firstConfirm).toBeEnabled({ timeout: 10_000 });
+    await dismissFeedbackPrompt(page);
     await firstConfirm.click();
     // Wait for confirm() to finish its IndexedDB commit before reloading.
     const firstProgression = page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ }).first();
@@ -241,6 +250,7 @@ test("lesson quiz: answers survive offline reload and verify after reconnect", a
     while (await page.getByRole("button", { name: "Next Question" }).isVisible().catch(() => false)) {
       const progress = page.getByRole("progressbar", { name: "Quiz progress" });
       const previousProgress = await progress.getAttribute("aria-valuenow");
+      await dismissFeedbackPrompt(page);
       await page.getByRole("button", { name: "Next Question" }).click();
       // The radiogroup remains mounted during transitions. Wait for the
       // progress value to change before interacting with the next question.
@@ -362,6 +372,12 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       await expect(answerGroup).toBeVisible({ timeout: 15_000 });
       const confirm = page.getByRole("button", { name: "Confirm Answer" });
       if (await confirm.isVisible().catch(() => false)) {
+        // The first-run feedback prompt can cover the answer controls, not just Confirm.
+        // Dismiss it before attempting to select an answer.
+        const feedbackLater = page.getByRole("button", { name: /^Maybe later$/i });
+        if (await feedbackLater.isVisible().catch(() => false)) {
+          await feedbackLater.click({ timeout: 5_000 });
+        }
         const firstOption = page.getByRole("radio").first();
         if ((await firstOption.getAttribute("aria-checked")) !== "true") {
           // Wait until the newly rendered question is interactive. A DOM-level
@@ -375,6 +391,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
         // the selected answer is durably checkpointed.
         await expect(firstOption).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
         await expect(confirm).toBeEnabled({ timeout: 10_000 });
+        await dismissFeedbackPrompt(page);
         await confirm.click();
 // confirm() resolves only after the IndexedDB checkpoint commit; reload below verifies recovery.
       }
@@ -391,6 +408,12 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
         await progression.click({ timeout: 10_000 });
         verifySubmitted = true;
         break;
+      }
+      // The feedback panel may appear after answer confirmation and cover
+      // the progression control. Dismiss it at the point of interaction too.
+      const progressionFeedbackLater = page.getByRole("button", { name: /^Maybe later$/i });
+      if (await progressionFeedbackLater.isVisible().catch(() => false)) {
+        await progressionFeedbackLater.click({ timeout: 5_000 });
       }
       const progress = page.getByRole("progressbar", { name: "Quiz progress" });
       const previousProgress = await progress.getAttribute("aria-valuenow");
@@ -434,11 +457,13 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
 
   await expect(answerGroup).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Quiz Complete")).toHaveCount(0);
+  await dismissFeedbackPrompt(page);
   const retakeFirstOption = page.getByRole("radio").first();
   await retakeFirstOption.click();
   await expect(retakeFirstOption).toHaveAttribute("aria-checked", "true", { timeout: 10_000 });
   const retakeConfirm = page.getByRole("button", { name: "Confirm Answer" });
   await expect(retakeConfirm).toBeEnabled({ timeout: 10_000 });
+  await dismissFeedbackPrompt(page);
   await retakeConfirm.click();
   const retakeProgression = page.getByRole("button", { name: /^(Next Question|Verify & See Results)$/ }).first();
   await expect(retakeProgression).toBeVisible({ timeout: 15_000 });
@@ -463,6 +488,7 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
       if ((await option.getAttribute("aria-checked")) !== "true") await option.click();
       await expect(option).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
       await expect(confirm).toBeEnabled({ timeout: 15_000 });
+      await dismissFeedbackPrompt(page);
       await confirm.click();
     }
     await expect(retakeFinalProgression).toBeVisible({ timeout: 15_000 });
