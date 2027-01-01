@@ -861,6 +861,7 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         if (cached != null) {
             streakSummary = cached
             streakOffline = true
+            streakLoading = false
         }
         try {
             val latest = withContext(Dispatchers.IO) { api.loadStreakSummary(session) }
