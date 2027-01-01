@@ -1,6 +1,9 @@
 name: Windows Sherpa-ONNX TTS runtime spike
 
 on:
+  push:
+    branches:
+      - feat/windows-tts-synthesis-smoke
   pull_request:
     paths:
       - ".github/workflows/windows-sherpa-tts-runtime-spike.yml"
@@ -39,6 +42,36 @@ jobs:
           cp "$RUNNER_TEMP/$name" "$stage/$name"
           test -n "$(find "$stage/sherpa-onnx" -type f -name 'sherpa-onnx-c-api.dll' -print -quit)"
           echo "Extracted upstream Windows runtime on Linux for transfer." >> "$GITHUB_STEP_SUMMARY"
+
+          model_name="vits-piper-en_US-ljspeech-medium.tar.bz2"
+          model_url="https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$model_name"
+          model_expected="3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba"
+          curl --location --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 900 --speed-limit 1024 --speed-time 120 --output "$RUNNER_TEMP/$model_name" "$model_url"
+          test "$(stat -c %s "$RUNNER_TEMP/$model_name")" -eq 67169893
+          model_actual="$(sha256sum "$RUNNER_TEMP/$model_name" | cut -d ' ' -f 1)"
+          test "$model_actual" = "$model_expected"
+          echo "Verified CI-only LJSpeech model SHA-256: $model_actual" >> "$GITHUB_STEP_SUMMARY"
+
+          lexicon_name="lexicon-en-us.txt"
+          lexicon_url="https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$lexicon_name"
+          lexicon_expected="8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a"
+          curl --location --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 900 --speed-limit 1024 --speed-time 120 --output "$RUNNER_TEMP/$lexicon_name" "$lexicon_url"
+          test "$(stat -c %s "$RUNNER_TEMP/$lexicon_name")" -eq 6305773
+          lexicon_actual="$(sha256sum "$RUNNER_TEMP/$lexicon_name" | cut -d ' ' -f 1)"
+          test "$lexicon_actual" = "$lexicon_expected"
+          echo "Verified English lexicon SHA-256: $lexicon_actual" >> "$GITHUB_STEP_SUMMARY"
+
+          mkdir -p "$stage/test-voice"
+          tar -xjf "$RUNNER_TEMP/$model_name" -C "$stage/test-voice"
+          cp "$RUNNER_TEMP/$model_name" "$stage/$model_name"
+          cp "$RUNNER_TEMP/$lexicon_name" "$stage/test-voice/$lexicon_name"
+          model_root="$stage/test-voice/vits-piper-en_US-ljspeech-medium"
+          test -s "$model_root/en_US-ljspeech-medium.onnx"
+          test -s "$model_root/tokens.txt"
+          test -s "$stage/test-voice/$lexicon_name"
+          echo "Extracted the pinned CI-only LJSpeech model and verified its required files." >> "$GITHUB_STEP_SUMMARY"
+
+
 
       - name: Transfer verified archive and extracted runtime to Windows runner
         uses: actions/upload-artifact@v4
@@ -86,6 +119,33 @@ jobs:
           if (-not $dll) { throw "Extracted upstream runtime is missing sherpa-onnx-c-api.dll" }
           "Verified extracted runtime payload: $($dll.FullName)" |
             Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+          $modelArchiveName = "vits-piper-en_US-ljspeech-medium.tar.bz2"
+          $modelArchive = Get-ChildItem -Path $env:RUNNER_TEMP -Filter $modelArchiveName -File -Recurse |
+            Select-Object -First 1
+          if (-not $modelArchive) { throw "Transferred LJSpeech test-model archive was not found." }
+          if ($modelArchive.Length -ne 67169893) { throw "LJSpeech model archive has unexpected byte length: $($modelArchive.Length)" }
+          $modelExpected = "3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba"
+          $modelActual = (Get-FileHash -LiteralPath $modelArchive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($modelActual -ne $modelExpected) { throw "LJSpeech model archive SHA-256 mismatch: $modelActual" }
+
+          $lexicon = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "lexicon-en-us.txt" -File -Recurse |
+            Select-Object -First 1
+          if (-not $lexicon) { throw "Transferred English VITS lexicon was not found." }
+          if ($lexicon.Length -ne 6305773) { throw "English lexicon has unexpected byte length: $($lexicon.Length)" }
+          $lexiconExpected = "8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a"
+          $lexiconActual = (Get-FileHash -LiteralPath $lexicon.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($lexiconActual -ne $lexiconExpected) { throw "English lexicon SHA-256 mismatch: $lexiconActual" }
+
+          $model = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "en_US-ljspeech-medium.onnx" -File -Recurse |
+            Select-Object -First 1
+          if (-not $model -or $model.Length -lt 1000000) { throw "Extracted LJSpeech ONNX model is missing or unexpectedly small." }
+          $tokens = Join-Path $model.Directory.FullName "tokens.txt"
+          if (-not (Test-Path -LiteralPath $tokens -PathType Leaf)) { throw "Extracted LJSpeech tokens.txt is missing." }
+          "Verified test voice archive, extracted ONNX model, tokens and lexicon." |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+
 
       - name: Inventory native DLL import dependencies
         shell: pwsh
@@ -236,3 +296,96 @@ jobs:
             [void][NativeProbe]::FreeLibrary($module)
             [void][NativeProbe]::SetDllDirectory($null)
           }
+      - name: Synthesize speech with pinned CI-only test voice
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tts = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "sherpa-onnx-offline-tts.exe" -File -Recurse |
+            Select-Object -First 1
+          $model = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "en_US-ljspeech-medium.onnx" -File -Recurse |
+            Select-Object -First 1
+          $lexicon = Get-ChildItem -Path $env:RUNNER_TEMP -Filter "lexicon-en-us.txt" -File -Recurse |
+            Select-Object -First 1
+          if (-not $tts -or -not $model -or -not $lexicon) {
+            throw "The TTS executable, pinned model or lexicon is missing."
+          }
+          $tokens = Join-Path $model.Directory.FullName "tokens.txt"
+          if (-not (Test-Path -LiteralPath $tokens -PathType Leaf)) {
+            throw "The pinned test voice is missing tokens.txt."
+          }
+
+          $env:PATH = "$($tts.Directory.FullName);$env:PATH"
+          $output = Join-Path $env:RUNNER_TEMP "shadecode-offline-tts-smoke.wav"
+          $cliArgs = @(
+            "--vits-model=$($model.FullName)",
+            "--vits-tokens=$tokens",
+            "--vits-lexicon=$($lexicon.FullName)",
+            "--num-threads=1",
+            "--output-filename=$output",
+            "Shadecode Student offline narration verification."
+          )
+          Push-Location $tts.Directory.FullName
+          try {
+            & $tts.FullName @cliArgs
+            if ($LASTEXITCODE -ne 0) { throw "Sherpa offline TTS exited with code $LASTEXITCODE." }
+          }
+          finally {
+            Pop-Location
+          }
+
+          if (-not (Test-Path -LiteralPath $output -PathType Leaf)) {
+            throw "Sherpa did not create the expected WAV output."
+          }
+          $bytes = [System.IO.File]::ReadAllBytes($output)
+          if ($bytes.Length -lt 1024) { throw "Generated WAV is unexpectedly small: $($bytes.Length) bytes." }
+          $ascii = [System.Text.Encoding]::ASCII
+          if ($ascii.GetString($bytes, 0, 4) -ne "RIFF" -or $ascii.GetString($bytes, 8, 4) -ne "WAVE") {
+            throw "Generated audio is not a RIFF/WAVE file."
+          }
+          $format = [BitConverter]::ToUInt16($bytes, 20)
+          $channels = [BitConverter]::ToUInt16($bytes, 22)
+          $sampleRate = [BitConverter]::ToUInt32($bytes, 24)
+          $bitsPerSample = [BitConverter]::ToUInt16($bytes, 34)
+          if ($format -ne 1 -or $channels -ne 1 -or $sampleRate -ne 22050 -or $bitsPerSample -ne 16) {
+            throw "Unexpected WAV format: format=$format channels=$channels rate=$sampleRate bits=$bitsPerSample."
+          }
+
+          $dataOffset = -1
+          $dataBytes = 0
+          $cursor = 12
+          while ($cursor -le ($bytes.Length - 8)) {
+            $chunkName = $ascii.GetString($bytes, $cursor, 4)
+            $chunkLength = [BitConverter]::ToUInt32($bytes, $cursor + 4)
+            if ($chunkName -eq "data") {
+              $dataOffset = $cursor + 8
+              $dataBytes = [int]$chunkLength
+              break
+            }
+            $cursor += 8 + [int]$chunkLength + ([int]$chunkLength % 2)
+          }
+          if ($dataOffset -lt 0 -or $dataBytes -lt 2000 -or ($dataOffset + $dataBytes) -gt $bytes.Length) {
+            throw "Generated WAV has no valid non-empty PCM data chunk."
+          }
+          $maxAmplitude = 0
+          for ($offset = $dataOffset; $offset -lt ($dataOffset + $dataBytes); $offset += 2) {
+            $sample = [int][BitConverter]::ToInt16($bytes, $offset)
+            $amplitude = [Math]::Abs($sample)
+            if ($amplitude -gt $maxAmplitude) { $maxAmplitude = $amplitude }
+          }
+          if ($maxAmplitude -eq 0) { throw "Generated PCM audio is silent." }
+          $duration = [Math]::Round(($dataBytes / 2.0) / $sampleRate, 2)
+          if ($duration -lt 0.1 -or $duration -gt 30) { throw "Generated WAV duration is outside expected bounds: $duration seconds." }
+
+          "Actual offline synthesis passed with the pinned CI-only LJSpeech voice." |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "WAV: $($bytes.Length) bytes; mono PCM16; $sampleRate Hz; $duration seconds; peak amplitude $maxAmplitude." |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Upload generated TTS smoke WAV
+        uses: actions/upload-artifact@v4
+        with:
+          name: sherpa-windows-offline-tts-smoke-wav
+          path: ${{ runner.temp }}/shadecode-offline-tts-smoke.wav
+          if-no-files-found: error
+          retention-days: 14
+

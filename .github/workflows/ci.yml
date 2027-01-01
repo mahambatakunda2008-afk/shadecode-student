@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, fix/exam-hub-subject-access, fix/library-subject-access-followup]
   pull_request:
-    branches: [main, fix/exam-hub-subject-access, feat/windows-kmp-foundation]
+    branches: [main, fix/exam-hub-subject-access, feat/windows-kmp-foundation, feat/windows-tts-synthesis-smoke]
 
 jobs:
   profile_privacy_contract:

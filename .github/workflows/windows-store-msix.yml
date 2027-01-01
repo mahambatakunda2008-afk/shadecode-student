@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/windows-kmp-foundation
+      - feat/windows-tts-synthesis-smoke
     paths:
       - ".github/workflows/windows-store-msix.yml"
       - "platform/windows-store/**"
