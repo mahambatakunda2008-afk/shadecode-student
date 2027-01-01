@@ -1458,18 +1458,18 @@ internal fun LearnNativeScreen(
             offline = false
         } catch (_: Exception) { offline = true } finally { refreshing = false }
         val requestedTopic = topicRequest?.second?.trim().orEmpty()
-        if (topicRequest != null && topicRequest.first.equals(subjects.firstOrNull { it.id == subjectId }?.name, true) && requestedTopic.isNotBlank()) {
-            val match = lessons.firstOrNull { lesson ->
-                nativeLessonMatchesRequestedTopic(lesson.topic, lesson.title, requestedTopic)
+        if (topicRequest != null) {
+            val resolution = resolveNativeTopicReview(
+                selectedSubjectName = subjects.firstOrNull { it.id == subjectId }?.name,
+                requestedSubjectName = topicRequest.first,
+                requestedTopic = requestedTopic,
+                lessons = lessons.map { it.topic to it.title },
+            )
+            if (resolution != null) {
+                resolution.matchedLessonIndex?.let { index -> activeLesson = lessons[index] }
+                resolution.generationTopic?.let { localTopic = it }
+                onTopicRequestConsumed()
             }
-            if (match != null) {
-                activeLesson = match
-            } else {
-                // Keep the requested topic in the native generation field so the
-                // learner can create a lesson when no saved lesson matches it.
-                localTopic = requestedTopic
-            }
-            onTopicRequestConsumed()
         }
     }
     if (activeLesson != null) {
