@@ -3,17 +3,14 @@ package com.shadecode.student
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.fetchSemanticsNodes
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -74,7 +71,7 @@ class LearnNativeTopicReviewJourneyTest {
         }
 
         compose.waitUntil(timeoutMillis = 15_000) {
-            compose.onAllNodesWithText("Saved vectors lesson").fetchSemanticsNodes().isNotEmpty()
+            runCatching { compose.onNodeWithText("Saved vectors lesson").assertExists() }.isSuccess
         }
         compose.onNodeWithText("Saved vectors lesson").assertIsDisplayed()
         compose.onNodeWithText("A vector has magnitude and direction.").assertIsDisplayed()
@@ -105,7 +102,7 @@ class LearnNativeTopicReviewJourneyTest {
         }
 
         compose.waitUntil(timeoutMillis = 15_000) {
-            compose.onAllNodesWithText("Differentiation from first principles").fetchSemanticsNodes().isNotEmpty()
+            runCatching { compose.onNodeWithText("Differentiation from first principles").assertExists() }.isSuccess
         }
         compose.onNodeWithText("Differentiation from first principles").assertIsDisplayed()
         compose.onNodeWithText("What do you want to learn?").assertIsDisplayed()
