@@ -46,6 +46,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -735,8 +736,33 @@ internal fun NativeTimetableScreen(
 }
 
 @Composable
-internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, database: NativeDatabase, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit) {
+internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api: NativeApi, database: NativeDatabase, profile: NativeProfile?, subjects: List<NativeSubjectEntity>, loading: Boolean, error: String?, onOpenExamHub: () -> Unit, onOpenExamSimulation: () -> Unit, onOpenVirtualLab: () -> Unit, onOpenTasks: () -> Unit, onOpenLearn: () -> Unit, onOpenTopic: (String, String) -> Unit, onResumeLesson: (NativeLessonEntity) -> Unit) {
     var tasks by remember { mutableStateOf<List<NativeTask>>(emptyList()) }
+    var subjectProgress by remember(session.userId) { mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap()) }
+    var recentLesson by remember(session.userId) { mutableStateOf<NativeLessonEntity?>(null) }
+    var recentLessons by remember(session.userId) { mutableStateOf<List<NativeLessonEntity>>(emptyList()) }
+    var recentLessonProgress by remember(session.userId) { mutableStateOf<Map<String, Float>>(emptyMap()) }
+    var upcomingExams by remember(session.userId) { mutableStateOf<List<NativeUpcomingExam>>(emptyList()) }
+    var examPerformance by remember(session.userId) { mutableStateOf<NativeExamPerformanceSummary?>(null) }
+    var examPerformanceLoading by remember(session.userId) { mutableStateOf(true) }
+    var examPerformanceUnavailable by remember(session.userId) { mutableStateOf(false) }
+    var upcomingExamsLoading by remember(session.userId) { mutableStateOf(true) }
+    var upcomingExamsOffline by remember(session.userId) { mutableStateOf(false) }
+    var streakSummary by remember(session.userId) { mutableStateOf<NativeStreakSummary?>(null) }
+    var streakLoading by remember(session.userId) { mutableStateOf(true) }
+    var streakUnavailable by remember(session.userId) { mutableStateOf(false) }
+    var streakOffline by remember(session.userId) { mutableStateOf(false) }
+    var retentionRiskTopics by remember(session.userId) { mutableStateOf<List<NativeRetentionRiskTopic>>(emptyList()) }
+    var retentionRiskLoading by remember(session.userId) { mutableStateOf(true) }
+    var retentionRiskUnavailable by remember(session.userId) { mutableStateOf(false) }
+    var weeklyGoal by remember(session.userId) { mutableStateOf<NativeWeeklyGoalSummary?>(null) }
+    var weeklyGoalLoading by remember(session.userId) { mutableStateOf(true) }
+    var weeklyGoalOffline by remember(session.userId) { mutableStateOf(false) }
+    var weeklyGoalSaving by remember(session.userId) { mutableStateOf(false) }
+    var weeklyGoalEditing by remember(session.userId) { mutableStateOf(false) }
+    var weeklyGoalHours by remember(session.userId) { mutableStateOf(5f) }
+    var weeklyGoalError by remember(session.userId) { mutableStateOf<String?>(null) }
+    var showExportMenu by remember(session.userId) { mutableStateOf(false) }
     var taskTitle by remember { mutableStateOf("") }
     var taskDescription by remember { mutableStateOf("") }
     var selectedTaskSubjectId by remember { mutableStateOf<String?>(null) }
@@ -745,12 +771,33 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
     val taskScope = rememberCoroutineScope()
     val context = LocalContext.current.applicationContext
     val store = remember(context) { NativeStore(context) }
+    var dashboardRefreshCycle by remember(session.userId) { mutableStateOf(0) }
 
-    LaunchedEffect(subjects) {
+    LaunchedEffect(subjects, session.userId, dashboardRefreshCycle) {
         if (selectedTaskSubjectId == null || subjects.none { it.id == selectedTaskSubjectId }) selectedTaskSubjectId = subjects.firstOrNull()?.id
+        subjectProgress = withContext(Dispatchers.IO) {
+            val records = database.progress().allForAccount(session.userId)
+            val cachedLessons = database.lessons().all().associateBy { it.id }
+            val unfinishedRecent = records.asSequence()
+                .filter { !it.completed && it.progress > 0f }
+                .mapNotNull { cachedLessons[it.lessonId] }
+                .distinctBy { it.id }
+                .take(3)
+                .toList()
+            recentLessons = unfinishedRecent
+            recentLessonProgress = records.associate { it.lessonId to it.progress.coerceIn(0f, 1f) }
+            recentLesson = unfinishedRecent.firstOrNull()
+            subjects.associate { subject ->
+                val total = database.lessons().forSubject(subject.id).size
+                val completed = records.count {
+                    it.subjectId == subject.id && (it.completed || it.progress >= 0.999f)
+                }
+                subject.id to (completed to total)
+            }
+        }
     }
 
-    LaunchedEffect(session.accessToken) {
+    LaunchedEffect(session.accessToken, dashboardRefreshCycle) {
         tasksLoading = true
         val cached = withContext(Dispatchers.IO) { store.readTasks(session.userId) }
         if (cached.isNotEmpty()) {
@@ -773,24 +820,445 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
         }
     }
 
+    LaunchedEffect(session.accessToken, dashboardRefreshCycle) {
+        weeklyGoalLoading = true
+        weeklyGoalError = null
+        val cached = withContext(Dispatchers.IO) { store.readWeeklyGoalSummary(session.userId) }
+        if (cached != null) {
+            weeklyGoal = cached
+            weeklyGoalOffline = true
+            weeklyGoalLoading = false
+            cached.weeklyGoalMinutes?.let { weeklyGoalHours = (it / 60f).coerceIn(1f, 30f) }
+        }
+        try {
+            val summary = withContext(Dispatchers.IO) { api.loadWeeklyGoal(session) }
+            weeklyGoal = summary
+            withContext(Dispatchers.IO) { store.saveWeeklyGoalSummary(session.userId, summary) }
+            weeklyGoalOffline = false
+            summary.weeklyGoalMinutes?.let { weeklyGoalHours = (it / 60f).coerceIn(1f, 30f) }
+        } catch (e: Exception) {
+            weeklyGoalError = e.message ?: "Weekly goal could not load."
+            weeklyGoalOffline = cached != null
+        } finally {
+            weeklyGoalLoading = false
+        }
+    }
+
+    LaunchedEffect(session.accessToken, dashboardRefreshCycle) {
+        retentionRiskLoading = true
+        retentionRiskUnavailable = false
+        try {
+            retentionRiskTopics = withContext(Dispatchers.IO) { api.loadRetentionRiskTopics(session) }
+        } catch (_: Exception) {
+            retentionRiskUnavailable = true
+        } finally {
+            retentionRiskLoading = false
+        }
+    }
+
+    LaunchedEffect(session.accessToken, dashboardRefreshCycle) {
+        streakLoading = true
+        streakUnavailable = false
+        val cached = withContext(Dispatchers.IO) { store.readStreakSummary(session.userId) }
+        if (cached != null) {
+            streakSummary = cached
+            streakOffline = true
+            streakLoading = false
+        }
+        try {
+            val latest = withContext(Dispatchers.IO) { api.loadStreakSummary(session) }
+            streakSummary = latest
+            withContext(Dispatchers.IO) { store.saveStreakSummary(session.userId, latest) }
+            streakOffline = false
+        } catch (_: Exception) {
+            streakUnavailable = cached == null
+            streakOffline = cached != null
+        } finally {
+            streakLoading = false
+        }
+    }
+
+    LaunchedEffect(session.accessToken, dashboardRefreshCycle) {
+        examPerformanceLoading = true
+        examPerformanceUnavailable = false
+        try {
+            examPerformance = withContext(Dispatchers.IO) { api.loadExamPerformanceSummary(session) }
+        } catch (_: Exception) {
+            examPerformanceUnavailable = true
+        } finally {
+            examPerformanceLoading = false
+        }
+    }
+
+    LaunchedEffect(session.accessToken, dashboardRefreshCycle) {
+        upcomingExamsLoading = true
+        val cached = withContext(Dispatchers.IO) { store.readUpcomingExams(session.userId) }
+        if (cached.isNotEmpty()) {
+            upcomingExams = cached
+            upcomingExamsOffline = true
+        }
+        try {
+            val latest = withContext(Dispatchers.IO) { api.loadUpcomingExams(session) }
+            upcomingExams = latest
+            withContext(Dispatchers.IO) { store.saveUpcomingExams(session.userId, latest) }
+            upcomingExamsOffline = false
+        } catch (_: Exception) {
+            upcomingExamsOffline = cached.isNotEmpty()
+        } finally {
+            upcomingExamsLoading = false
+        }
+    }
+
+    val dailyGoals = remember(upcomingExams, recentLesson) {
+        buildNativeDailyGoals(
+            upcomingExams,
+            recentLesson?.let { NativeDailyLesson(it.id, it.title, subjects.firstOrNull { subject -> subject.id == it.subjectId }?.name ?: "Saved lesson", it.progress) },
+        )
+    }
+
     LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Spacer(Modifier.height(18.dp)); Text("Good to see you.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(profile?.displayName ?: "Student", color = ShadePrimary, style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { dashboardRefreshCycle += 1 }) { Text("Refresh dashboard") }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Exam performance", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    when {
+                        examPerformanceLoading -> Text("Loading saved exam results…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        examPerformanceUnavailable -> Text("Exam results could not sync. No score has been estimated.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        examPerformance == null -> Text("No exam results saved yet. Complete or record an exam to see your performance here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else -> {
+                            val performance = examPerformance!!
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                Column {
+                                    Text("${performance.averagePercentage}%", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                    Text("Overall average", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("${performance.recentAveragePercentage}%", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                                    Text("Recent average", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            Text("${performance.examCount} saved exam result${if (performance.examCount == 1) "" else "s"}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Study streak", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    when {
+                        streakLoading -> Text("Checking your study streak…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        streakUnavailable -> Text("Your streak could not sync. Other dashboard data is still available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else -> {
+                            val streak = streakSummary ?: NativeStreakSummary(0, 0, true)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("🔥", style = MaterialTheme.typography.headlineMedium)
+                                Column(Modifier.weight(1f)) {
+                                    Text("${streak.currentStreak} day${if (streak.currentStreak == 1) "" else "s"}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                    if (streakOffline) Text("Saved on this device · may be out of date", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        if (streak.longestStreak > streak.currentStreak) "Personal best: ${streak.longestStreak} days" else if (streak.currentStreak > 0) "Your personal best run" else "Study today to start a new streak",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                Text(
+                                    if (streak.freezeAvailable) "Freeze ready" else "Freeze used",
+                                    color = if (streak.freezeAvailable) ShadePrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Weekly study goal", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(if (weeklyGoalOffline) "Focused study time this week · saved snapshot" else "Focused study time this week", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (weeklyGoal?.weeklyGoalMinutes != null && !weeklyGoalEditing) {
+                            TextButton(onClick = { weeklyGoalEditing = true }) { Text("Edit") }
+                        }
+                    }
+                    when {
+                        weeklyGoalLoading -> Text("Loading focused study time…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        weeklyGoalError != null && weeklyGoal == null -> Text(weeklyGoalError!!, color = MaterialTheme.colorScheme.error)
+                        weeklyGoalEditing -> {
+                            Text("${weeklyGoalHours.toInt()} hours per week", fontWeight = FontWeight.SemiBold)
+                            androidx.compose.material3.Slider(
+                                value = weeklyGoalHours,
+                                onValueChange = { weeklyGoalHours = it },
+                                valueRange = 1f..30f,
+                                steps = 28,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    onClick = {
+                                        weeklyGoalSaving = true
+                                        weeklyGoalError = null
+                                        taskScope.launch {
+                                            try {
+                                                val saved = withContext(Dispatchers.IO) { api.saveWeeklyGoal(session, weeklyGoalHours.toInt() * 60) }
+                                                weeklyGoal = saved
+                                                withContext(Dispatchers.IO) { store.saveWeeklyGoalSummary(session.userId, saved) }
+                                                weeklyGoalOffline = false
+                                                weeklyGoalEditing = false
+                                            } catch (e: Exception) {
+                                                weeklyGoalError = e.message ?: "Weekly goal could not be saved."
+                                            } finally {
+                                                weeklyGoalSaving = false
+                                            }
+                                        }
+                                    },
+                                    enabled = !weeklyGoalSaving,
+                                    modifier = Modifier.weight(1f),
+                                ) { Text(if (weeklyGoalSaving) "Saving…" else if (weeklyGoal?.weeklyGoalMinutes == null) "Set goal" else "Update goal") }
+                                OutlinedButton(onClick = { weeklyGoalEditing = false }, enabled = !weeklyGoalSaving) { Text("Cancel") }
+                            }
+                        }
+                        else -> {
+                            val goal = weeklyGoal ?: NativeWeeklyGoalSummary(null, 0, null, false, false, false)
+                            if (goal.weeklyGoalMinutes != null) {
+                                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                    Text("${goal.minutesThisWeek}m", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                    Text("of ${goal.weeklyGoalMinutes}m goal", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { (goal.percentComplete ?: 0) / 100f },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    when {
+                                        goal.goalMet -> "Goal reached this week 🎉"
+                                        goal.goalSourceHistory -> "Target based on your recent focus sessions"
+                                        else -> "Keep building your focused-study time."
+                                    },
+                                    color = if (goal.goalMet) ShadePrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            } else {
+                                Text(
+                                    if (goal.minutesThisWeek > 0) "${goal.minutesThisWeek}m focused this week. Set a target to track your progress." else "Your target appears after a couple of focus sessions, or set one yourself.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                OutlinedButton(onClick = { weeklyGoalEditing = true }, modifier = Modifier.fillMaxWidth()) { Text("Set my own goal") }
+                            }
+                            weeklyGoalError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                        }
+                    }
+                }
+            }
         }
         item { Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(20.dp)) { Text("Your learning system", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Spacer(Modifier.height(8.dp))
-                Text(if (loading) "Syncing your academic profile…" else if (error != null) "Offline mode: using your last saved subjects." else "Your subjects and learning context are connected.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Today's goals", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                when {
+                    upcomingExamsLoading && dailyGoals.isEmpty() -> Text("Building goals from your saved study data…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    dailyGoals.isEmpty() -> Text("No evidence-backed goals yet. Start a lesson or add an upcoming exam to build your plan.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> dailyGoals.forEach { goal ->
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(goal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(goal.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            when (goal.kind) {
+                                NativeDailyGoalKind.EXAM_PREP -> Button(onClick = onOpenExamSimulation, modifier = Modifier.fillMaxWidth()) { Text("Practise") }
+                                NativeDailyGoalKind.RESUME_LESSON -> Button(
+                                    onClick = { recentLesson?.takeIf { it.id == goal.lessonId }?.let(onResumeLesson) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("Continue lesson") }
+                            }
+                        }
+                    }
+                }
+                if (upcomingExamsOffline && upcomingExams.isNotEmpty()) {
+                    Text(
+                        "Offline: showing exam dates saved on this device.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Text(
+                    "Goals use saved exam dates and lesson progress. Evidence-based review and Cortex-ranked recommendations are not connected here yet.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         } }
+        item {
+            val nextTask = tasks.firstOrNull { !it.completed }
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your next step", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    if (nextTask != null) {
+                        Text("Pick up this task", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(nextTask.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        if (nextTask.dueDate != null) {
+                            Text("Due " + nextTask.dueDate.take(10), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Button(onClick = onOpenTasks, modifier = Modifier.fillMaxWidth()) { Text("Open task") }
+                    } else {
+                        Text(
+                            if (tasksLoading) "Checking your tasks. You can still continue a lesson while they load."
+                            else "No unfinished tasks. Pick up a lesson and keep building your learning progress.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(onClick = onOpenLearn, modifier = Modifier.fillMaxWidth()) { Text("Continue learning") }
+                    }
+                }
+            }
+        }
+        if (recentLessons.isNotEmpty()) item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Recently touched", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    recentLessons.forEach { lesson ->
+                        val progress = recentLessonProgress[lesson.id] ?: lesson.progress
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(lesson.title, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${subjects.firstOrNull { it.id == lesson.subjectId }?.name ?: "Subject"} · ${(progress * 100).toInt()}% complete",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            TextButton(onClick = { onResumeLesson(lesson) }) { Text("Resume") }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Focus area", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Topics ranked by assessed mastery, time since review and downward trend.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    when {
+                        retentionRiskLoading -> Text("Checking assessed topics…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        retentionRiskUnavailable -> Text("Topic risk could not sync. No score has been guessed.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        retentionRiskTopics.isEmpty() -> Text("No assessed topics currently cross the retention-risk threshold.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else -> retentionRiskTopics.forEach { topic ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(topic.topic, fontWeight = FontWeight.SemiBold)
+                                        Text(topic.subject, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Text("${topic.riskScore}/100 risk", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                                }
+                                Text(
+                                    "${topic.masteryScore}% mastery · last reviewed ${topic.daysSinceReview} day${if (topic.daysSinceReview == 1) "" else "s"} ago",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                OutlinedButton(onClick = { onOpenTopic(topic.subject, topic.topic) }, modifier = Modifier.fillMaxWidth()) { Text("Review this topic") }
+                            }
+                        }
+                    }
+                    Text(
+                        "Risk is a prioritisation heuristic, not a prediction of exam performance.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Upcoming exams", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    when {
+                        upcomingExamsLoading -> Text("Checking your exam schedule…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        upcomingExams.isNotEmpty() -> upcomingExams.forEach { exam ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(exam.subject, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                Text(exam.examDate, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        upcomingExamsOffline -> Text(
+                            "Your exam schedule could not sync. Check your connection to refresh it.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        else -> Text(
+                            "No upcoming exams are scheduled on your account.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
         item { NativeCortexInsightsCard(session) }
         item { NativeLearningAnalyticsCard(database, session, subjects) }
         item { NativeExamHubEntryCard(subjects, onOpenExamHub) }
         item { NativeExamSimulationEntryCard(subjects, onOpenExamSimulation) }
         item { NativeVirtualLabEntryCard(onOpenVirtualLab) }
+        item {
+            Box {
+                OutlinedButton(
+                    onClick = { showExportMenu = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Export progress summary") }
+                androidx.compose.material3.DropdownMenu(
+                    expanded = showExportMenu,
+                    onDismissRequest = { showExportMenu = false },
+                ) {
+                    NativeProgressExportFormat.values().forEach { format ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Export as ${format.name}") },
+                            onClick = {
+                                showExportMenu = false
+                                val exportData = NativeProgressExportData(
+                                    learner = profile?.displayName?.ifBlank { "Student" } ?: "Student",
+                                    generatedAt = java.time.Instant.now().toString(),
+                                    weeklyFocusMinutes = weeklyGoal?.minutesThisWeek ?: 0,
+                                    weeklyGoalMinutes = weeklyGoal?.weeklyGoalMinutes,
+                                    subjects = subjects.map { subject ->
+                                        val (done, total) = subjectProgress[subject.id] ?: (0 to 0)
+                                        NativeProgressExportSubject(subject.name, done, total)
+                                    },
+                                    upcomingExams = upcomingExams.map { NativeProgressExportExam(it.subject, it.examDate) },
+                                )
+                                val send = NativeProgressExporter.createShareIntent(context, exportData, format)
+                                context.startActivity(
+                                    Intent.createChooser(send, "Export progress as ${format.name}")
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
         item { Text("My subjects", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         if (subjects.isEmpty()) item { Text("No subjects selected yet. Complete onboarding to start learning.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        else items(subjects) { SubjectRow(it.name) }
+        else items(subjects) { subject ->
+            SubjectRow(subject.name, subjectProgress[subject.id])
+        }
 
         item {
             Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = MaterialTheme.shapes.large) {
@@ -933,11 +1401,28 @@ internal fun DashboardScreen(padding: PaddingValues, session: NativeSession, api
 }
 
 @Composable
-private fun SubjectRow(subject: String) {
+private fun SubjectRow(subject: String, progress: Pair<Int, Int>?) {
+    val completed = progress?.first ?: 0
+    val total = progress?.second ?: 0
+    val fraction = if (total > 0) (completed.toFloat() / total).coerceIn(0f, 1f) else 0f
     Card(colors = CardDefaults.cardColors(containerColor = ShadeSurface), shape = RoundedCornerShape(16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).background(ShadePrimary.copy(alpha = 0.14f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Book, null, tint = ShadePrimary) }
-            Spacer(Modifier.width(14.dp)); Text(subject.replace('_', ' ').replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).background(ShadePrimary.copy(alpha = 0.14f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Book, null, tint = ShadePrimary) }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(subject.replace('_', ' ').replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (total > 0) "$completed of $total lessons completed" else "Lesson progress will appear after this subject syncs",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (total > 0) Text("${(fraction * 100).toInt()}%", fontWeight = FontWeight.Bold, color = ShadePrimary)
+            }
+            if (total > 0) {
+                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+            }
         }
     }
 }
@@ -951,15 +1436,19 @@ internal fun LearnNativeScreen(
     database: NativeDatabase,
     api: NativeApi,
     sessionStore: NativeStore,
+    resumeLesson: NativeLessonEntity? = null,
+    onResumeLessonConsumed: () -> Unit = {},
+    topicRequest: Pair<String, String>? = null,
+    onTopicRequestConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val cortex = remember { NativeCortexOrchestrator() }
-    var selectedSubjectId by remember { mutableStateOf<String?>(null) }
+    var selectedSubjectId by remember { mutableStateOf(resumeLesson?.subjectId) }
     var lessons by remember { mutableStateOf<List<NativeLessonEntity>>(emptyList()) }
-    var activeLesson by remember { mutableStateOf<NativeLessonEntity?>(null) }
+    var activeLesson by remember { mutableStateOf(resumeLesson) }
     var refreshing by remember { mutableStateOf(false) }; var offline by remember { mutableStateOf(false) }
     var localAvailable by remember { mutableStateOf(false) }
-    var localTopic by remember { mutableStateOf("") }
+    var localTopic by remember { mutableStateOf(topicRequest?.second.orEmpty()) }
     var generating by remember { mutableStateOf(false) }
     var regeneratingActiveLesson by remember { mutableStateOf(false) }
     var generationMessage by remember { mutableStateOf<String?>(null) }
@@ -971,8 +1460,19 @@ internal fun LearnNativeScreen(
     LaunchedEffect(Unit) {
         localAvailable = withContext(Dispatchers.IO) { cortex.warmLocalModel() }
     }
+    LaunchedEffect(resumeLesson?.id) {
+        if (resumeLesson != null) {
+            selectedSubjectId = resumeLesson.subjectId
+            activeLesson = resumeLesson
+            onResumeLessonConsumed()
+        }
+    }
     LaunchedEffect(subjects) { if (selectedSubjectId == null || subjects.none { it.id == selectedSubjectId }) selectedSubjectId = subjects.firstOrNull()?.id }
-    LaunchedEffect(selectedSubjectId) {
+    LaunchedEffect(topicRequest, subjects) {
+        val requestedSubject = topicRequest?.first ?: return@LaunchedEffect
+        subjects.firstOrNull { it.name.equals(requestedSubject, true) }?.let { selectedSubjectId = it.id }
+    }
+    LaunchedEffect(selectedSubjectId, topicRequest) {
         val subjectId = selectedSubjectId ?: return@LaunchedEffect
         lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }; refreshing = true
         try {
@@ -986,6 +1486,20 @@ internal fun LearnNativeScreen(
             lessons = withContext(Dispatchers.IO) { database.lessons().forSubject(subjectId) }
             offline = false
         } catch (_: Exception) { offline = true } finally { refreshing = false }
+        val requestedTopic = topicRequest?.second?.trim().orEmpty()
+        if (topicRequest != null) {
+            val resolution = resolveNativeTopicReview(
+                selectedSubjectName = subjects.firstOrNull { it.id == subjectId }?.name,
+                requestedSubjectName = topicRequest.first,
+                requestedTopic = requestedTopic,
+                lessons = lessons.map { it.topic to it.title },
+            )
+            if (resolution != null) {
+                resolution.matchedLessonIndex?.let { index -> activeLesson = lessons[index] }
+                resolution.generationTopic?.let { localTopic = it }
+                onTopicRequestConsumed()
+            }
+        }
     }
     if (activeLesson != null) {
         val currentLesson = activeLesson!!

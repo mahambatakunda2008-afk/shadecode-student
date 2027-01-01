@@ -71,6 +71,8 @@ internal fun StudentDestinationHost(
     var unreadNotifications by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var showSpeechStudio by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var speechDraft by androidx.compose.runtime.remember(session.userId) { androidx.compose.runtime.mutableStateOf("") }
+    var pendingResumeLesson by androidx.compose.runtime.remember(session.userId) { androidx.compose.runtime.mutableStateOf<NativeLessonEntity?>(null) }
+    var pendingLearnTopic by androidx.compose.runtime.remember(session.userId) { androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null) }
 
     androidx.compose.runtime.LaunchedEffect(initialRoute) {
         val route = initialRoute?.substringBefore("?")?.substringBefore("#")?.trimEnd('/')?.lowercase().orEmpty()
@@ -151,7 +153,24 @@ internal fun StudentDestinationHost(
         },
         bottomBar = {
             if (!showCortexChat && !showNotifications && !showAnnouncements && !showSchoolMessages && !showStudentFinance && !showExamHub && !showExamSimulation && !showVirtualLab && !showTasks) {
-                StudentBottomNavigation(selected = selected, onSelect = onSelectDestination)
+                StudentBottomNavigation(
+                    selected = selected,
+                    onSelect = onSelectDestination,
+                    onOpenExamSimulation = { showExamSimulation = true },
+                    onOpenDestination = { destination ->
+                        when (destination) {
+                            "tasks" -> showTasks = true
+                            "past-papers" -> showExamHub = true
+                            "virtual-lab" -> showVirtualLab = true
+                            "timetable" -> onSelectDestination(5)
+                            "extract" -> onSelectDestination(3)
+                            "profile" -> onSelectDestination(4)
+                            "cortex" -> showCortexChat = true
+                            "my-school-finance" -> showStudentFinance = true
+                            "school-messages" -> { showSchoolMessages = true; selectedConversationId = null }
+                        }
+                    },
+                )
             }
         },
     ) { padding ->
@@ -214,9 +233,18 @@ internal fun StudentDestinationHost(
                     onOpenExamSimulation = { showExamSimulation = true },
                     onOpenVirtualLab = { showVirtualLab = true },
                     onOpenTasks = { showTasks = true },
+                    onOpenLearn = { onSelectDestination(1) },
+                    onOpenTopic = { subject, topic -> pendingLearnTopic = subject to topic; onSelectDestination(1) },
+                    onResumeLesson = { lesson -> pendingResumeLesson = lesson; onSelectDestination(1) },
                 )
                 5 -> NativeTimetableScreen(padding, session, api, subjects)
-                1 -> LearnNativeScreen(padding, session, profile, subjects, database, api, sessionStore)
+                1 -> LearnNativeScreen(
+                    padding, session, profile, subjects, database, api, sessionStore,
+                    resumeLesson = pendingResumeLesson,
+                    onResumeLessonConsumed = { pendingResumeLesson = null },
+                    topicRequest = pendingLearnTopic,
+                    onTopicRequestConsumed = { pendingLearnTopic = null },
+                )
                 2 -> NativePracticeScreen(
                     padding = padding,
                     subjects = subjects,
