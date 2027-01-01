@@ -398,6 +398,12 @@ test("lesson quiz: retake creates a fresh attempt without losing the previous re
         verifySubmitted = true;
         break;
       }
+      // The feedback panel may appear after answer confirmation and cover
+      // the progression control. Dismiss it at the point of interaction too.
+      const progressionFeedbackLater = page.getByRole("button", { name: /^Maybe later$/i });
+      if (await progressionFeedbackLater.isVisible().catch(() => false)) {
+        await progressionFeedbackLater.click({ timeout: 5_000 });
+      }
       const progress = page.getByRole("progressbar", { name: "Quiz progress" });
       const previousProgress = await progress.getAttribute("aria-valuenow");
       await progression.click({ timeout: 10_000 });
